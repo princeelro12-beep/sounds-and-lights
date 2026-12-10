@@ -1,0 +1,25 @@
+{#- Split-screen layout for sign-in / sign-up pages. -#}
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block chat_fab %}{% endblock %}
+{% block content %}
+<section class="grid lg:grid-cols-2 min-h-[calc(100dvh-4rem)]">
+  <div class="stage stage-grid hidden lg:flex flex-col justify-between p-12">
+    <div>
+      <span class="badge badge--dark no-dot">{% block side_kicker %}Welcome{% endblock %}</span>
+      <h2 class="text-4xl font-extrabold mt-5 leading-tight">{% block side_title %}{% endblock %}</h2>
+      <ul class="mt-8 space-y-4 text-white/80">
+        {% for t in ['See every booking and its status in one place', 'Track deposits and balances', 'Message our team directly', 'Book again in a few clicks'] %}
+        <li class="flex gap-3">{{ icon('check-circle', 'w-5 h-5 text-brand-300 shrink-0') }} {{ t }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <p class="text-sm text-white/50">No account needed to book — you can always check out as a guest.</p>
+  </div>
+  <div class="flex items-center justify-center px-4 py-10 sm:px-8">
+    <div class="w-full max-w-md">
+      {% block form %}{% endblock %}
+    </div>
+  </div>
+</section>
+{% endblock %}

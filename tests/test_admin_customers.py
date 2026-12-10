@@ -63,7 +63,6 @@ def test_admin_customer_crud(client):
         f"/api/admin/customers/{cid}",
         json={"is_active": False},
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     assert r.status_code == 200, r.text
     assert r.json()["is_active"] is False
@@ -73,7 +72,6 @@ def test_admin_customer_crud(client):
         f"/api/admin/customers/{cid}",
         json={"is_verified": True},
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     assert r.status_code == 200, r.text
     assert r.json()["is_verified"] is True
@@ -82,7 +80,6 @@ def test_admin_customer_crud(client):
     r = client.patch(
         f"/api/admin/customers/{cid}",
         json={"is_active": True},
-        cookies=cookies,
     )
     assert r.status_code == 403, r.text
 
@@ -112,6 +109,5 @@ def test_admin_customer_duplicate_email(client):
         f"/api/admin/customers/{customer.id}",
         json={"email": "cust2@example.com"},
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     assert r.status_code == 409, r.text

@@ -1,0 +1,42 @@
+{% extends "admin/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Conversation{% endblock %}
+
+{% block content %}
+{% set thread_api = '/api/admin/messages/' ~ conversation_id %}
+{% set thread_me = 'admin' %}
+{% set back_url = '/admin/messages' %}
+{% set thread_actions %}
+<div class="flex gap-2 shrink-0">
+  <a id="booking-link" class="btn btn-outline btn-sm" hidden>{{ icon('calendar', 'w-4 h-4') }}<span class="hidden sm:inline">Booking</span></a>
+  <button type="button" id="toggle-status" class="btn btn-outline btn-sm" hidden></button>
+</div>
+{% endset %}
+{% include "partials/thread.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const btn = document.getElementById("toggle-status");
+  const bookingLink = document.getElementById("booking-link");
+  let current = null;
+  document.addEventListener("thread:loaded", (e) => {
+    current = e.detail;
+    btn.hidden = false;
+    btn.textContent = current.status === "open" ? "Mark resolved" : "Reopen";
+    if (current.booking_id) { bookingLink.href = `/admin/bookings/${current.booking_id}`; bookingLink.hidden = false; }
+    window.refreshAdminBadges && refreshAdminBadges();
+  });
+  btn.addEventListener("click", async () => {
+    if (!current) return;
+    const status = current.status === "open" ? "closed" : "open";
+    try {
+      await FD.api(`/api/admin/messages/${current.id}`, { method: "PATCH", body: { status } });
+      FD.toast(status === "closed" ? "Conversation marked resolved." : "Conversation reopened.", "success");
+      window.FDThread && FDThread.reload();
+    } catch (err) { FD.toast(err.message, "error"); }
+  });
+});
+</script>
+{% endblock %}

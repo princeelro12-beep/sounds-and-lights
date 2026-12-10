@@ -7,21 +7,35 @@ availability engine has something meaningful to protect.
 
 from __future__ import annotations
 
+from datetime import time, timedelta
 from decimal import Decimal
 
 from app.core.config import settings
 from app.core.security import hash_password
+from app.core.time_utils import resolve_window, utcnow
 from app.models.admin import AdminUser
+from app.models.booking import (
+    Booking,
+    BookingEquipment,
+    BookingStatusHistory,
+)
+from app.models.customer import CustomerUser
 from app.models.enums import (
     AdminRole,
+    BookingEventType,
+    BookingSource,
+    BookingStatus,
     DiscountType,
     EquipmentCategory,
     PackageCategory,
+    PaymentStatus,
     PricingModel,
 )
 from app.models.equipment import Equipment
 from app.models.package import Package, PackageItem
 from app.models.promo import PromoCode
+from app.services.booking_service import generate_reference
+from app.services.pricing_service import compute_quote
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -904,10 +918,398 @@ PROMO_CODES: list[dict] = [
 ]
 
 
+# --------------------------------------------------------------------------- #
+# Sample Customers
+# --------------------------------------------------------------------------- #
+# (username, email, password, full_name, is_verified, is_active)
+CUSTOMERS: list[dict] = [
+    {
+        "username": "alice_smith",
+        "email": "alice.smith@eventspro.com",
+        "password": "AliceEvents2024!",
+        "full_name": "Alice Smith",
+        "is_verified": True,
+        "is_active": True,
+    },
+    {
+        "username": "bob_johnson",
+        "email": "bob.j@corporateevents.io",
+        "password": "BobCorp2024!",
+        "full_name": "Bob Johnson",
+        "is_verified": False,
+        "is_active": True,
+    },
+    {
+        "username": "carol_williams",
+        "email": "carol.w@djpro.net",
+        "password": "CarolDJ2024!",
+        "full_name": "Carol Williams",
+        "is_verified": True,
+        "is_active": True,
+    },
+    {
+        "username": "david_brown",
+        "email": "david.b@privateparty.com",
+        "password": "DavidParty2024!",
+        "full_name": "David Brown",
+        "is_verified": False,
+        "is_active": True,
+    },
+    {
+        "username": "emma_davis",
+        "email": "emma.d@festprod.org",
+        "password": "EmmaFest2024!",
+        "full_name": "Emma Davis",
+        "is_verified": True,
+        "is_active": True,
+    },
+]
+
+
+# --------------------------------------------------------------------------- #
+# Sample Bookings
+# --------------------------------------------------------------------------- #
+# Each booking references a package by slug and a customer by username.
+# Dates are relative to now: future dates within 730 days, one past for completed.
+def _booking_data() -> list[dict]:
+    now = utcnow()
+    base_date = now.date()
+    
+    return [
+        {
+            "customer_username": "alice_smith",
+            "package_slug": "wedding-package",
+            "event_date": base_date + timedelta(days=45),
+            "start_time": time(16, 0),
+            "end_time": time(23, 0),
+            "timezone": "America/New_York",
+            "event_type": BookingEventType.WEDDING,
+            "guest_count": 150,
+            "venue_name": "Grand Ballroom, Riverside Hotel",
+            "venue_address": "1247 Industrial Parkway, Riverside, NY 10027",
+            "venue_notes": "Loading dock access at rear. Elevator to 2nd floor ballroom.",
+            "customer_notes": "Ceremony at 4pm, reception follows. Need wireless for officiant and 2 for speeches.",
+            "status": BookingStatus.CONFIRMED,
+            "payment_status": PaymentStatus.DEPOSIT_PAID,
+            "deposit_paid": True,
+            "source": BookingSource.WEB,
+            "promo_code": "WED150",
+        },
+        {
+            "customer_username": "alice_smith",
+            "package_slug": "acoustic-set",
+            "event_date": base_date - timedelta(days=30),
+            "start_time": time(18, 0),
+            "end_time": time(22, 0),
+            "timezone": "America/New_York",
+            "event_type": BookingEventType.PARTY,
+            "guest_count": 50,
+            "venue_name": "The Garden Room",
+            "venue_address": "456 Park Avenue, Riverside, NY 10028",
+            "venue_notes": "Outdoor patio event, weather permitting. Indoor backup available.",
+            "customer_notes": "Intimate anniversary party. Background music during dinner, then live acoustic set.",
+            "status": BookingStatus.COMPLETED,
+            "payment_status": PaymentStatus.PAID,
+            "deposit_paid": True,
+            "source": BookingSource.WEB,
+            "promo_code": "WELCOME10",
+        },
+        {
+            "customer_username": "bob_johnson",
+            "package_slug": "corporate-conference-av",
+            "event_date": base_date + timedelta(days=60),
+            "start_time": time(8, 0),
+            "end_time": time(17, 0),
+            "timezone": "America/New_York",
+            "event_type": BookingEventType.CORPORATE,
+            "guest_count": 200,
+            "venue_name": "Tech Conference Center",
+            "venue_address": "789 Innovation Drive, Riverside, NY 10029",
+            "venue_notes": "Main hall + 3 breakout rooms. Dedicated tech table at rear of main hall.",
+            "customer_notes": "Full day conference. Projector and screen for keynote. Lavalier for panelists. Recording feed needed.",
+            "status": BookingStatus.CONFIRMED,
+            "payment_status": PaymentStatus.DEPOSIT_PAID,
+            "deposit_paid": True,
+            "source": BookingSource.WEB,
+            "promo_code": None,
+        },
+        {
+            "customer_username": "bob_johnson",
+            "package_slug": "dj-party-package",
+            "event_date": base_date + timedelta(days=90),
+            "start_time": time(19, 0),
+            "end_time": time(2, 0),
+            "timezone": "America/New_York",
+            "event_type": BookingEventType.PARTY,
+            "guest_count": 120,
+            "venue_name": "Warehouse Venue",
+            "venue_address": "321 Industrial Blvd, Riverside, NY 10030",
+            "venue_notes": "High ceilings, exposed brick. 3-phase power available. Noise curfew 2am.",
+            "customer_notes": "Holiday party for tech company. DJ brings own controller. Need subs and movers.",
+            "status": BookingStatus.PENDING,
+            "payment_status": PaymentStatus.UNPAID,
+            "deposit_paid": False,
+            "source": BookingSource.WEB,
+            "promo_code": "WELCOME10",
+        },
+        {
+            "customer_username": "carol_williams",
+            "package_slug": "dj-party-package",
+            "event_date": base_date + timedelta(days=21),
+            "start_time": time(20, 0),
+            "end_time": time(3, 0),
+            "timezone": "America/New_York",
+            "event_type": BookingEventType.DJ,
+            "guest_count": 250,
+            "venue_name": "Club Nexus",
+            "venue_address": "555 Nightlife District, Riverside, NY 10031",
+            "venue_notes": "Club has in-house rig. We provide additional subs and front fill. Load-in 4pm.",
+            "customer_notes": "Saturday night residency. 4-hour set. Need extra subwoofers for bass-heavy genres.",
+            "status": BookingStatus.CONFIRMED,
+            "payment_status": PaymentStatus.DEPOSIT_PAID,
+            "deposit_paid": True,
+            "source": BookingSource.WEB,
+            "promo_code": None,
+        },
+        {
+            "customer_username": "david_brown",
+            "package_slug": "acoustic-set",
+            "event_date": base_date + timedelta(days=120),
+            "start_time": time(14, 0),
+            "end_time": time(18, 0),
+            "timezone": "America/New_York",
+            "event_type": BookingEventType.PARTY,
+            "guest_count": 40,
+            "venue_name": "Private Residence",
+            "venue_address": "123 Suburban Lane, Riverside, NY 10032",
+            "venue_notes": "Backyard event. Tent rental separate. Power from house panel (200A service).",
+            "customer_notes": "40th birthday party. Acoustic trio during lunch, then DJ for evening.",
+            "status": BookingStatus.CANCELLED,
+            "payment_status": PaymentStatus.UNPAID,
+            "deposit_paid": False,
+            "source": BookingSource.WEB,
+            "promo_code": None,
+        },
+        {
+            "customer_username": "emma_davis",
+            "package_slug": "festival-outdoor-stage",
+            "event_date": base_date + timedelta(days=180),
+            "start_time": time(12, 0),
+            "end_time": time(22, 0),
+            "timezone": "America/New_York",
+            "event_type": BookingEventType.FESTIVAL,
+            "guest_count": 2000,
+            "venue_name": "Riverside Park Festival Grounds",
+            "venue_address": "Riverside Park, Riverside, NY 10033",
+            "venue_notes": "Outdoor festival site. Generators required. 3-day load-in window. Fenced perimeter.",
+            "customer_notes": "3-day music festival. Main stage + 2 side stages. Need full production: line array, LED wall, movers, generators.",
+            "status": BookingStatus.CONFIRMED,
+            "payment_status": PaymentStatus.DEPOSIT_PAID,
+            "deposit_paid": True,
+            "source": BookingSource.ADMIN,
+            "promo_code": "FESTIVAL20",
+        },
+        {
+            "customer_username": "emma_davis",
+            "package_slug": "major-concert-setup",
+            "event_date": base_date + timedelta(days=270),
+            "start_time": time(18, 0),
+            "end_time": time(23, 0),
+            "timezone": "America/New_York",
+            "event_type": BookingEventType.CONCERT,
+            "guest_count": 5000,
+            "venue_name": "Riverside Arena",
+            "venue_address": "1 Arena Drive, Riverside, NY 10034",
+            "venue_notes": "Indoor arena. Rigging points certified. 100A 3-phase distro at stage left/right. Loading dock 40ft.",
+            "customer_notes": "Major touring act. Full production rider. 4-hour load-in, 2-hour show, 2-hour load-out. Video wall content provided by tour.",
+            "status": BookingStatus.PENDING,
+            "payment_status": PaymentStatus.UNPAID,
+            "deposit_paid": False,
+            "source": BookingSource.ADMIN,
+            "promo_code": None,
+        },
+    ]
+
+
+def _demo_balance(payment_status: PaymentStatus, quote: dict) -> Decimal:
+    if payment_status in (PaymentStatus.PAID, PaymentStatus.REFUNDED):
+        return Decimal("0.00")
+    if payment_status in (PaymentStatus.DEPOSIT_PAID, PaymentStatus.PARTIAL):
+        return quote["balance_due"]
+    return quote["total"]
+
+
+def seed_customers_and_bookings(session: Session) -> dict[str, int]:
+    """Create sample customers and bookings. Returns a summary of what was created."""
+    # Check if customers already exist
+    existing_customer = session.scalar(select(CustomerUser).limit(1))
+    if existing_customer is not None:
+        return {"customers": 0, "bookings": 0}
+
+    # Create customers
+    customer_by_username: dict[str, CustomerUser] = {}
+    for row in CUSTOMERS:
+        customer = CustomerUser(
+            username=row["username"],
+            email=row["email"],
+            password_hash=hash_password(row["password"]),
+            full_name=row["full_name"],
+            is_verified=row["is_verified"],
+            is_active=row["is_active"],
+        )
+        session.add(customer)
+        customer_by_username[row["username"]] = customer
+
+    session.flush()
+
+    # Get packages by slug
+    packages_by_slug: dict[str, Package] = {}
+    for package in session.execute(select(Package)).scalars().all():
+        packages_by_slug[package.slug] = package
+
+    # Create bookings
+    bookings_created = 0
+    for bdata in _booking_data():
+        customer = customer_by_username[bdata["customer_username"]]
+        package = packages_by_slug.get(bdata["package_slug"])
+        if package is None:
+            continue
+
+        # Compute quote for accurate pricing
+        quote = compute_quote(
+            session,
+            package=package,
+            guest_count=bdata["guest_count"],
+            add_on_selections=[],
+            extra_selections=[],
+            promo_code=bdata["promo_code"],
+            distance_km=15.0,  # Assume 15km delivery distance
+        )
+
+        # Resolve timezone-aware UTC datetimes
+        start_utc, end_utc = resolve_window(
+            bdata["event_date"],
+            bdata["start_time"],
+            bdata["end_time"],
+            bdata["timezone"],
+        )
+
+        hold_start = start_utc - timedelta(minutes=package.setup_minutes)
+        hold_end = end_utc + timedelta(minutes=package.teardown_minutes)
+
+        booking = Booking(
+            reference=generate_reference(),
+            customer_name=bdata["customer_username"].replace("_", " ").title(),
+            customer_email=customer.email,
+            customer_phone=None,
+            customer_user_id=customer.id,
+            package_id=package.id,
+            package_name=package.name,
+            package_price=quote["package_price"],
+            event_date=bdata["event_date"],
+            start_time=bdata["start_time"],
+            end_time=bdata["end_time"],
+            timezone=bdata["timezone"],
+            start_at=start_utc,
+            end_at=end_utc,
+            hold_start_at=hold_start,
+            hold_end_at=hold_end,
+            event_type=bdata["event_type"],
+            guest_count=bdata["guest_count"],
+            venue_name=bdata["venue_name"],
+            venue_address=bdata["venue_address"],
+            venue_notes=bdata["venue_notes"],
+            customer_notes=bdata["customer_notes"],
+            subtotal=quote["subtotal"],
+            extras_total=quote["extras_total"],
+            delivery_fee=quote["delivery_fee"],
+            discount=quote["discount"],
+            tax_rate=quote["tax_rate"],
+            tax_amount=quote["tax_amount"],
+            total=quote["total"],
+            promo_code=bdata["promo_code"],
+            promo_id=None,  # Promo resolution would need promo service
+            status=bdata["status"],
+            payment_status=bdata["payment_status"],
+            deposit_amount=quote["deposit_amount"],
+            deposit_paid=bdata["deposit_paid"],
+            deposit_paid_at=utcnow() if bdata["deposit_paid"] else None,
+            balance_due=_demo_balance(bdata["payment_status"], quote),
+            payment_notes=None,
+            hold_expires_at=(
+                utcnow() + timedelta(hours=settings.pending_hold_hours)
+                if bdata["status"] == BookingStatus.PENDING
+                else None
+            ),
+            admin_notes=None,
+            cancel_reason=(
+                "Customer cancelled due to schedule change" if bdata["status"] == BookingStatus.CANCELLED else None
+            ),
+            source=bdata["source"],
+            confirmed_at=(
+                utcnow() if bdata["status"] in (BookingStatus.CONFIRMED, BookingStatus.COMPLETED) else None
+            ),
+            completed_at=utcnow() if bdata["status"] == BookingStatus.COMPLETED else None,
+            cancelled_at=utcnow() if bdata["status"] == BookingStatus.CANCELLED else None,
+        )
+        session.add(booking)
+        session.flush()
+
+        # Create BookingEquipment allocations for package items
+        for item in package.items:
+            session.add(
+                BookingEquipment(
+                    booking_id=booking.id,
+                    equipment_id=item.equipment_id,
+                    quantity=item.quantity,
+                    start_at=hold_start,
+                    end_at=hold_end,
+                )
+            )
+
+        # Create BookingStatusHistory entry
+        session.add(
+            BookingStatusHistory(
+                booking_id=booking.id,
+                from_status=None,
+                to_status=bdata["status"],
+                note=(
+                    "Booking created"
+                    if bdata["status"] == BookingStatus.PENDING
+                    else f"Status set to {bdata['status'].value}"
+                ),
+                changed_by=customer.email if bdata["source"] == BookingSource.WEB else "admin",
+            )
+        )
+
+        bookings_created += 1
+
+    session.commit()
+    return {"customers": len(CUSTOMERS), "bookings": bookings_created}
+
+
 def seed_database(session: Session) -> dict[str, int]:
     """Populate the catalog. Returns a summary of what was created."""
     existing = session.scalar(select(Package).limit(1))
+
+    # Create the first admin account if it doesn't exist yet.  An existing
+    # admin's password is never overwritten here — otherwise every restart
+    # would silently undo a password changed from the admin profile page.
+    admin = session.scalar(select(AdminUser).where(AdminUser.username == settings.admin_username))
+    if admin is None:
+        session.add(
+            AdminUser(
+                username=settings.admin_username,
+                email=settings.admin_email,
+                password_hash=hash_password(settings.admin_password),
+                full_name="Operations Manager",
+                role=AdminRole.ADMIN,
+                is_active=True,
+            )
+        )
+
     if existing is not None:
+        session.commit()
         return {"skipped": 1}
 
     equipment_by_slug: dict[str, Equipment] = {}
@@ -998,25 +1400,21 @@ def seed_database(session: Session) -> dict[str, int]:
                 max_uses=row["max_uses"],
                 uses_count=0,
                 is_active=True,
-            )
-        )
-
-    admin = session.scalar(select(AdminUser).where(AdminUser.username == settings.admin_username))
-    if admin is None:
-        session.add(
-            AdminUser(
-                username=settings.admin_username,
-                email=settings.admin_email,
-                password_hash=hash_password(settings.admin_password),
-                full_name="Operations Manager",
-                role=AdminRole.ADMIN,
-                is_active=True,
-            )
-        )
+)
+    )
 
     session.commit()
+
+    # Sample customers and bookings make a fresh install easy to explore.
+    if settings.seed_demo_data:
+        customer_booking_summary = seed_customers_and_bookings(session)
+    else:
+        customer_booking_summary = {"customers": 0, "bookings": 0}
+
     return {
         "equipment": len(EQUIPMENT) + len(ADD_ONS),
         "packages": len(PACKAGES),
         "promos": len(PROMO_CODES),
+        "customers": customer_booking_summary["customers"],
+        "bookings": customer_booking_summary["bookings"],
     }

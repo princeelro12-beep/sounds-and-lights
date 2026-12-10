@@ -39,3 +39,8 @@ htmlcov/
 
 # ruff
 .ruff_cache/
+
+# test databases
+test.db
+test.db-wal
+test.db-shm

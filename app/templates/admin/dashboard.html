@@ -1,98 +1,120 @@
-{% extends "base.html" %}
+{% extends "admin/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/ui.html" import status_badge, payment_badge, date_tile, empty_state %}
+{% block title %}Dashboard{% endblock %}
+{% block header_actions %}<a href="/admin/schedule" class="btn btn-outline btn-sm hidden sm:inline-flex">{{ icon('clock', 'w-4 h-4') }} This week</a>{% endblock %}
+
 {% block content %}
-<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-  <div class="flex items-center justify-between mb-8">
-    <div>
-      <h1 class="text-2xl font-bold">Admin Dashboard</h1>
-      <p class="text-slate-600">Manage inventory, bookings, and the event schedule.</p>
-    </div>
-    <div class="flex gap-3">
-      <a href="/admin/inventory" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded font-medium text-sm">Inventory</a>
-      <a href="/admin/packages" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded font-medium text-sm">Packages</a>
-      <a href="/admin/bookings" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium text-sm">Bookings</a>
-      <a href="/admin/schedule" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded font-medium text-sm">Schedule</a>
-      <a href="/admin/customers" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded font-medium text-sm">Customers</a>
-      <form id="logout-form" method="POST" action="/api/admin/auth/logout" class="ml-2">
-        <button type="submit" class="text-slate-500 hover:text-red-600 text-sm font-medium">Sign out</button>
-      </form>
-    </div>
+<div class="space-y-6">
+  <div>
+    <h2 class="text-2xl font-bold">{% set h = local_now().hour %}Good {{ 'morning' if h < 12 else 'afternoon' if h < 18 else 'evening' }}, {{ (admin.full_name or admin.username).split(' ')[0] }}</h2>
+    <p class="text-slate-600 text-sm mt-1">{{ today | date_long }} · here's what needs your attention.</p>
   </div>
 
-  <!-- KPI cards -->
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-      <p class="text-sm font-medium text-slate-500">Total bookings</p>
-      <p class="text-3xl font-bold text-slate-900" id="kpi-total">-</p>
-    </div>
-    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-      <p class="text-sm font-medium text-slate-500">Pending approval</p>
-      <p class="text-3xl font-bold text-amber-600" id="kpi-pending">-</p>
-    </div>
-    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-      <p class="text-sm font-medium text-slate-500">Events next 7 days</p>
-      <p class="text-3xl font-bold text-blue-600" id="kpi-upcoming">-</p>
-    </div>
-    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-      <p class="text-sm font-medium text-slate-500">Revenue (month)</p>
-      <p class="text-3xl font-bold text-green-600" id="kpi-revenue">-</p>
-    </div>
+  <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+    {% for label, value, sub, ic, tone, href in [
+      ('Awaiting approval', stats.pending_bookings, 'requests to review', 'clock', 'bg-amber-50 text-amber-700', '/admin/bookings?status=pending'),
+      ('Events next 7 days', stats.upcoming_events_7d, 'pending + confirmed', 'calendar', 'bg-blue-50 text-blue-700', '/admin/schedule'),
+      ('Revenue this month', stats.revenue_month_to_date | money, 'confirmed & completed jobs', 'chart', 'bg-emerald-50 text-emerald-700', '/admin/earnings'),
+      ('Outstanding balances', stats.outstanding_balance | money, 'on active bookings', 'wallet', 'bg-rose-50 text-rose-700', '/admin/earnings'),
+    ] %}
+    <a href="{{ href }}" class="card card-hover stat block">
+      <div class="flex items-center justify-between"><p class="stat-label">{{ label }}</p><span class="stat-icon {{ tone }}">{{ icon(ic) }}</span></div>
+      <p class="stat-value">{{ value }}</p>
+      <p class="stat-sub">{{ sub }}</p>
+    </a>
+    {% endfor %}
   </div>
 
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="p-5 border-b border-slate-200 flex justify-between items-center">
-      <h2 class="font-bold text-lg">Pending bookings awaiting approval</h2>
-      <a href="/admin/bookings?status=pending" class="text-sm text-amber-600 hover:underline font-medium">View all →</a>
-    </div>
-    <div id="pending-list" class="p-4">
-      <p class="text-slate-500 text-center py-6">Loading…</p>
-    </div>
-  </div>
-</section>
-
-<script>
-(async () => {
-  try {
-    const stats = await window.apiFetch("/api/admin/dashboard/stats");
-    document.getElementById("kpi-total").textContent = stats.total_bookings;
-    document.getElementById("kpi-pending").textContent = stats.pending_bookings;
-    document.getElementById("kpi-upcoming").textContent = stats.upcoming_events_7d;
-    document.getElementById("kpi-revenue").textContent = window.formatMoney(stats.revenue_month_to_date);
-  } catch (e) {
-    console.error(e);
-  }
-
-  try {
-    const bookings = await window.apiFetch("/api/admin/bookings?status=pending");
-    const list = document.getElementById("pending-list");
-    if (!bookings.length) {
-      list.innerHTML = '<p class="text-slate-500 text-center py-6">No pending bookings.</p>';
-      return;
-    }
-    list.innerHTML = bookings.map(b => `
-      <div class="flex justify-between items-center p-3 border-b border-slate-100 last:border-0">
-        <div>
-          <div class="font-medium text-slate-900">${escapeHtml(b.reference)}</div>
-          <div class="text-sm text-slate-500">${escapeHtml(b.customer_name)} &lt;${escapeHtml(b.customer_email)}&gt;</div>
-          <div class="text-xs text-slate-400 mt-1">${b.event_date} ${b.start_time} - ${b.end_time}</div>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="badge badge--pending">${b.status}</span>
-          <button onclick="approveReject(${b.id}, 'confirmed')" class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded hover:bg-green-200 transition">Approve</button>
-          <button onclick="approveReject(${b.id}, 'rejected')" class="text-xs bg-red-100 text-red-700 px-2 py-1 rounded hover:bg-red-200 transition">Reject</button>
-        </div>
+  <div class="grid xl:grid-cols-5 gap-6 items-start">
+    <section class="card xl:col-span-3" aria-labelledby="pending-title">
+      <div class="card-header">
+        <h2 id="pending-title" class="card-title flex items-center gap-2">Needs approval {% if stats.pending_bookings %}<span class="badge badge--pending no-dot">{{ stats.pending_bookings }}</span>{% endif %}</h2>
+        <a href="/admin/bookings?status=pending" class="link text-sm">View all</a>
       </div>
-    `).join("");
-  } catch (e) {
-    document.getElementById("pending-list").innerHTML = '<p class="text-red-500 text-center py-6">Failed to load pending bookings.</p>';
-  }
+      {% if pending %}
+      <ul class="divide-y divide-slate-100">
+        {% for b in pending %}
+        <li class="p-4 flex flex-col sm:flex-row sm:items-center gap-3" data-booking="{{ b.id }}">
+          <a href="/admin/bookings/{{ b.id }}" class="flex items-center gap-3 flex-1 min-w-0 group">
+            {{ date_tile(b.event_date) }}
+            <div class="min-w-0">
+              <p class="font-semibold truncate group-hover:text-brand-600">{{ b.customer_name }} <span class="font-normal text-slate-400">· {{ b.package_name }}</span></p>
+              <p class="text-sm text-slate-500 truncate">{{ b.start_time | time12 }} – {{ b.end_time | time12 }} · {{ b.guest_count or '—' }} guests · {{ b.total | money }}</p>
+              <p class="text-xs text-slate-400"><span class="font-mono">{{ b.reference }}</span>{% if b.hold_expires_at %} · hold expires {{ b.hold_expires_at | local_datetime }}{% endif %}</p>
+            </div>
+          </a>
+          <div class="flex gap-2 shrink-0">
+            <button type="button" class="btn btn-success btn-sm" data-action="confirmed">{{ icon('check', 'w-4 h-4') }} Approve</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" data-action="rejected">Decline</button>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {{ empty_state('All caught up!', 'No booking requests are waiting for approval.', 'check-circle') }}
+      {% endif %}
+    </section>
 
-  window.approveReject = async (id, status) => {
-    if (!confirm(`Mark booking as ${status}?`)) return;
-    try {
-      await window.apiFetch(`/api/admin/bookings/${id}/status`, { method: "PATCH", body: { status } });
-      location.reload();
-    } catch (e) { alert("Failed: " + e.message); }
-  };
-})();
+    <section class="card xl:col-span-2" aria-labelledby="upcoming-title">
+      <div class="card-header"><h2 id="upcoming-title" class="card-title">Upcoming confirmed jobs</h2><a href="/admin/schedule" class="link text-sm">Schedule</a></div>
+      {% if upcoming %}
+      <ul class="divide-y divide-slate-100">
+        {% for b in upcoming %}
+        <li><a href="/admin/bookings/{{ b.id }}" class="flex items-center gap-3 p-4 hover:bg-slate-50">
+          {{ date_tile(b.event_date) }}
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold truncate">{{ b.package_name }}</p>
+            <p class="text-sm text-slate-500 truncate">{{ b.customer_name }} · {{ b.start_time | time12 }}{% if b.venue_name %} · {{ b.venue_name }}{% endif %}</p>
+          </div>
+          {{ payment_badge(b.payment_status) }}
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {{ empty_state('No confirmed jobs coming up', '', 'calendar') }}
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    {% for href, ic, title, text in [
+      ('/admin/bookings', 'list', 'All bookings', stats.total_bookings ~ ' total'),
+      ('/admin/inventory', 'boxes', 'Inventory', stats.active_inventory_items ~ ' active items'),
+      ('/admin/customers', 'users', 'Customers', stats.total_customers ~ ' accounts'),
+      ('/admin/promos', 'tag', 'Promo codes', 'Discounts & campaigns'),
+    ] %}
+    <a href="{{ href }}" class="card card-hover p-4 flex items-center gap-3"><span class="icon-tile">{{ icon(ic) }}</span><div><p class="font-semibold">{{ title }}</p><p class="text-sm text-slate-500">{{ text }}</p></div></a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const row = btn.closest("[data-booking]");
+  const status = btn.dataset.action;
+  const approve = status === "confirmed";
+  const note = await FD.confirmDialog({
+    title: approve ? "Approve this booking?" : "Decline this booking?",
+    message: approve ? "The customer will be emailed that their booking is confirmed." : "The equipment will be released and the customer notified.",
+    confirmText: approve ? "Approve" : "Decline booking",
+    danger: !approve,
+    input: { label: approve ? "Note to customer (optional)" : "Reason (shared with the customer)", placeholder: approve ? "e.g. Deposit instructions sent by email" : "e.g. Fully booked that weekend" },
+  });
+  if (note === null) return;
+  FD.setLoading(btn, true, approve ? "Approving…" : "Declining…");
+  try {
+    await FD.api(`/api/admin/bookings/${row.dataset.booking}/status`, { method: "PATCH", body: { status, admin_notes: note || null } });
+    FD.flash(approve ? "Booking approved — customer notified." : "Booking declined.", "success");
+    location.reload();
+  } catch (err) {
+    FD.setLoading(btn, false);
+    FD.toast(err.message, "error");
+  }
+});
 </script>
 {% endblock %}

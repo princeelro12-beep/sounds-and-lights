@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from datetime import date, time
+from helpers import FUTURE_DATE
+
+from datetime import time
 import threading
 
 from app.core.database import session_scope
 from app.services.booking_service import create_booking
-from app.services.catalog_service import get_package
 from app.schemas.booking import BookingCreate
 
 
 def _data(email: str) -> BookingCreate:
     return BookingCreate(
         package_slug="major-concert-setup",
-        event_date=date(2026, 12, 20),
+        event_date=FUTURE_DATE,
         start_time=time(18, 0),
         end_time=time(22, 0),
         timezone="America/New_York",

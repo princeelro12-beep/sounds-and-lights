@@ -1,75 +1,94 @@
-{% extends "base.html" %}
+{% extends "admin/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Schedule{% endblock %}
+
 {% block content %}
-<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-  <div class="flex items-center justify-between mb-6">
-    <div>
-      <h1 class="text-2xl font-bold">Event schedule</h1>
-      <p class="text-slate-600">Weekly view of all confirmed events with load-in and teardown buffers.</p>
-    </div>
-    <div class="flex gap-2">
-      <input id="sched-date" type="date" class="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none">
-    </div>
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+  <div class="flex items-center gap-2">
+    <button type="button" id="prev" class="btn btn-outline btn-icon" aria-label="Previous week">{{ icon('chevron-left', 'w-4 h-4') }}</button>
+    <button type="button" id="today" class="btn btn-outline btn-sm">This week</button>
+    <button type="button" id="next" class="btn btn-outline btn-icon" aria-label="Next week">{{ icon('chevron-right', 'w-4 h-4') }}</button>
+    <h2 id="range" class="font-bold text-lg ml-2"></h2>
   </div>
-
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-slate-600 uppercase text-xs sticky top-0 z-10">
-          <tr>
-            <th class="px-4 py-3 font-medium w-40">Time</th>
-            <th class="px-4 py-3 font-medium" colspan="7">Mon · Tue · Wed · Thu · Fri · Sat · Sun</th>
-          </tr>
-        </thead>
-        <tbody id="sched-body" class="divide-y divide-slate-100"></tbody>
-      </table>
-    </div>
+  <div class="flex items-center gap-4 text-sm">
+    <label class="flex items-center gap-2"><input type="checkbox" id="show-pending" class="checkbox" checked> Show pending</label>
+    <input type="date" id="jump" class="input !min-h-0 !py-1.5 w-40" aria-label="Jump to date">
   </div>
-</section>
+</div>
 
+<div class="flex flex-wrap gap-4 text-xs text-slate-600 mb-4">
+  <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span> Confirmed</span>
+  <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-400"></span> Awaiting approval</span>
+  <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-blue-500"></span> Completed</span>
+  <span class="text-slate-400">Times shown in {{ settings.default_timezone }} · load-in → load-out includes setup &amp; teardown</span>
+</div>
+
+<div id="week" class="grid gap-3 lg:grid-cols-7"></div>
+<p id="week-summary" class="text-sm text-slate-500 mt-4"></p>
+{% endblock %}
+
+{% block extra_js %}
 <script>
-const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-let bookings = [];
-async function loadBookings() {
-  const d = document.getElementById("sched-date").value || new Date().toISOString().split("T")[0];
-  bookings = await window.apiFetch("/api/admin/bookings?from_date=" + d + "T00:00:00&to_date=" + d + "T23:59:59");
-  render();
-}
-function weekStart(dateStr) {
-  const d = new Date(dateStr + "T00:00:00");
-  const day = d.getDay(); // 0=Sun
-  const offset = (day === 0 ? -6 : 1 - day);
-  d.setDate(d.getDate() + offset);
-  return d.toISOString().split("T")[0];
-}
-function render() {
-  const start = weekStart(document.getElementById("sched-date").value || new Date().toISOString().split("T")[0]);
-  const base = new Date(start + "T00:00:00");
-  const tbody = document.getElementById("sched-body");
-  let html = "";
-  for (let hour = 6; hour < 24; hour += 2) {
-    const t0 = new Date(base); t0.setHours(hour, 0, 0, 0);
-    const t1 = new Date(t0); t1.setHours(hour + 2, 0, 0, 0);
-    html += `<tr><td class="px-4 py-3 font-medium text-slate-600 border-r border-slate-100">${String(hour).padStart(2,'0')}:00</td>`;
-    for (let di = 0; di < 7; di++) {
-      const dayStart = new Date(base); dayStart.setDate(base.getDate() + di);
-      const dayEnd = new Date(dayStart); dayEnd.setDate(dayStart.getDate() + 1);
-      const cellBookings = bookings.filter(b => {
-        const bs = new Date(b.start_at); const be = new Date(b.end_at);
-        return bs < dayEnd && be > dayStart;
-      });
-      html += `<td class="px-2 py-3 border-r border-slate-100 last:border-0 relative h-20" data-day="${di}">${cellBookings.map(b => {
-        const overlapStart = Math.max(new Date(b.start_at), dayStart);
-        const overlapEnd = Math.min(new Date(b.end_at), dayEnd);
-        const pctStart = ((overlapStart - dayStart) / (dayEnd - dayStart)) * 100;
-        const pctEnd = ((overlapEnd - dayStart) / (dayEnd - dayStart)) * 100;
-        return `<div class="absolute left-[${pctStart}%] top-1 w-[${pctEnd - pctStart}%] rounded bg-amber-100 border border-amber-300 text-[10px] text-amber-800 px-1 py-0.5 truncate" title="${escapeHtml(b.reference)} - ${escapeHtml(b.package_name)}">${b.reference}</div>`;
-      }).join("")}</td>`;
+document.addEventListener("DOMContentLoaded", () => {
+  const COLORS = { confirmed: "border-emerald-500 bg-emerald-50", pending: "border-amber-400 bg-amber-50", completed: "border-blue-500 bg-blue-50" };
+  const weekEl = document.getElementById("week");
+  const showPending = document.getElementById("show-pending");
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const mondayOf = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const wd = (x.getDay() + 6) % 7; x.setDate(x.getDate() - wd); return x; };
+  const params = new URLSearchParams(location.search);
+  let start = mondayOf(params.get("week") ? FD.parseDate(params.get("week")) : new Date());
+  let bookings = [];
+
+  async function load() {
+    const end = new Date(start); end.setDate(end.getDate() + 6);
+    document.getElementById("range").textContent =
+      `${start.toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${end.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+    history.replaceState(null, "", `?week=${iso(start)}`);
+    weekEl.innerHTML = Array.from({ length: 7 }, () => `<div class="card p-3 min-h-[8rem]"><div class="skeleton h-4 w-16 mb-3"></div><div class="skeleton h-16"></div></div>`).join("");
+    try {
+      bookings = await FD.api(`/api/admin/bookings?from_date=${iso(start)}&to_date=${iso(end)}&limit=500`);
+      render();
+    } catch (err) {
+      weekEl.innerHTML = `<div class="alert alert-danger lg:col-span-7">${FD.icon("alert")}<div>${FD.escapeHtml(err.message)}</div></div>`;
     }
-    html += `</tr>`;
   }
-  tbody.innerHTML = html;
-}
-document.getElementById("sched-date").addEventListener("change", loadBookings);
-loadBookings();
+
+  function render() {
+    const today = iso(new Date());
+    const visible = bookings.filter(b => ["confirmed", "completed"].includes(b.status) || (b.status === "pending" && showPending.checked));
+    let html = "";
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(start); day.setDate(day.getDate() + i);
+      const key = iso(day);
+      const items = visible.filter(b => b.event_date === key).sort((a, b) => a.start_at.localeCompare(b.start_at));
+      const isToday = key === today;
+      html += `<section class="card p-3 ${isToday ? "ring-2 ring-amber-400" : ""} ${items.length ? "" : "hidden lg:block"}">
+        <h3 class="flex items-baseline justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wide ${isToday ? "text-amber-700" : "text-slate-500"}">${day.toLocaleDateString(undefined, { weekday: "short" })}</span>
+          <span class="font-display text-lg font-bold ${isToday ? "text-amber-600" : ""}">${day.getDate()}</span>
+        </h3>
+        <div class="space-y-2">${items.map(b => `
+          <a href="/admin/bookings/${b.id}" class="block rounded-lg border-l-4 ${COLORS[b.status] || "border-slate-300 bg-slate-50"} p-2 hover:shadow-sm">
+            <p class="text-xs font-semibold">${FD.fmtTime(b.start_time)} – ${FD.fmtTime(b.end_time)}</p>
+            <p class="text-sm font-semibold leading-snug mt-0.5">${FD.escapeHtml(b.package_name)}</p>
+            <p class="text-xs text-slate-600 truncate">${FD.escapeHtml(b.customer_name)}${b.venue_name ? " · " + FD.escapeHtml(b.venue_name) : ""}</p>
+            <p class="text-[11px] text-slate-500 mt-1">Crew ${FD.fmtTimeTZ(b.hold_start_at)} → ${FD.fmtTimeTZ(b.hold_end_at)}</p>
+          </a>`).join("") || `<p class="text-xs text-slate-400 py-4 text-center">No events</p>`}</div>
+      </section>`;
+    }
+    weekEl.innerHTML = html;
+    const n = visible.length;
+    document.getElementById("week-summary").textContent = n ? `${n} event${n === 1 ? "" : "s"} this week.` : "No events scheduled this week.";
+    if (!n) weekEl.insertAdjacentHTML("afterbegin", `<div class="card lg:hidden"><div class="empty"><div class="empty-icon">${FD.icon("info")}</div><h3>Quiet week</h3><p class="text-sm">No events scheduled.</p></div></div>`);
+  }
+
+  const shift = (days) => { start.setDate(start.getDate() + days); load(); };
+  document.getElementById("prev").addEventListener("click", () => shift(-7));
+  document.getElementById("next").addEventListener("click", () => shift(7));
+  document.getElementById("today").addEventListener("click", () => { start = mondayOf(new Date()); load(); });
+  document.getElementById("jump").addEventListener("change", (e) => { if (e.target.value) { start = mondayOf(FD.parseDate(e.target.value)); load(); } });
+  showPending.addEventListener("change", render);
+  load();
+});
 </script>
 {% endblock %}

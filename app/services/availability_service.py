@@ -8,22 +8,47 @@ event + teardown* window, not just the event window.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from app.core.errors import ConflictError, NotFoundError
-from app.core.time_utils import ensure_aware
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.core.time_utils import ensure_aware, resolve_window
 from app.models.booking import Booking, BookingEquipment
 from app.models.enums import HOLDING_STATUSES
 from app.models.equipment import Equipment
 from app.models.package import Package
 from app.services.catalog_service import get_package, get_package_by_id, list_packages
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+
+MAX_ALTERNATIVES = 3
 
 
 def _holding_status_values() -> list[str]:
     return [s.value for s in HOLDING_STATUSES]
+
+
+def merge_requirements(requirements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse requirements so each equipment id appears once (quantities summed).
+
+    A package component that is *also* chosen as an add-on must be checked
+    against stock as one combined quantity, and stored as one allocation row
+    (``booking_equipment`` has a unique (booking, equipment) constraint).
+    """
+    totals: dict[int, int] = {}
+    for req in requirements:
+        equipment_id = int(req["equipment_id"])
+        totals[equipment_id] = totals.get(equipment_id, 0) + int(req["quantity"])
+    return [{"equipment_id": eid, "quantity": qty} for eid, qty in sorted(totals.items())]
+
+
+def hold_window(package: Package, start_at: datetime, end_at: datetime) -> tuple[datetime, datetime]:
+    """Event window widened by the package's setup and teardown buffers."""
+    return (
+        ensure_aware(start_at) - timedelta(minutes=package.setup_minutes or 0),
+        ensure_aware(end_at) + timedelta(minutes=package.teardown_minutes or 0),
+    )
 
 
 def _overlap_predicates(hold_start: datetime, hold_end: datetime):
@@ -83,6 +108,46 @@ def _conflicting_references(
     return out
 
 
+def find_shortfalls(
+    session: Session,
+    requirements: list[dict[str, Any]],
+    hold_start: datetime,
+    hold_end: datetime,
+    exclude_booking_id: int | None = None,
+) -> list[dict[str, Any]]:
+    """Return one entry per equipment whose free stock is below the requirement.
+
+    ``requirements`` must already be merged (one row per equipment id).
+    """
+    if not requirements:
+        return []
+    hold_start = ensure_aware(hold_start)
+    hold_end = ensure_aware(hold_end)
+    equipment_ids = [r["equipment_id"] for r in requirements]
+    allocated = _allocated_by_equipment(session, equipment_ids, hold_start, hold_end, exclude_booking_id)
+    conflicting = _conflicting_references(session, equipment_ids, hold_start, hold_end, exclude_booking_id)
+
+    conflicts: list[dict[str, Any]] = []
+    for req in requirements:
+        equipment = session.get(Equipment, req["equipment_id"])
+        if equipment is None:
+            continue
+        required = int(req["quantity"])
+        used = int(allocated.get(equipment.id, 0))
+        left = int(equipment.stock_quantity) - used
+        if left < required:
+            conflicts.append(
+                {
+                    "equipment_id": equipment.id,
+                    "name": equipment.name,
+                    "required_quantity": required,
+                    "available_quantity": max(0, left),
+                    "conflicting_bookings": conflicting.get(equipment.id, []),
+                }
+            )
+    return conflicts
+
+
 def _check_availability_raw(
     session: Session,
     package: Package,
@@ -93,39 +158,15 @@ def _check_availability_raw(
     start_utc = ensure_aware(start_at)
     end_utc = ensure_aware(end_at)
     if end_utc <= start_utc:
-        raise ValueError("end_at must be after start_at")
+        raise ValidationError("End time must be after start time")
 
-    hold_start = start_utc - timedelta(minutes=package.setup_minutes)
-    hold_end = end_utc + timedelta(minutes=package.teardown_minutes)
-
-    requirements = [{"equipment_id": item.equipment_id, "quantity": item.quantity} for item in package.items]
-    equipment_ids = [r["equipment_id"] for r in requirements]
-    allocated = _allocated_by_equipment(session, equipment_ids, hold_start, hold_end, exclude_booking_id)
-    conflicting = _conflicting_references(session, equipment_ids, hold_start, hold_end, exclude_booking_id)
-
-    conflicts: list[dict[str, Any]] = []
-    available = True
-    for req in requirements:
-        equipment = session.get(Equipment, req["equipment_id"])
-        if equipment is None:
-            continue
-        required = int(req["quantity"])
-        used = int(allocated.get(equipment.id, 0))
-        left = int(equipment.stock_quantity) - used
-        if left < required:
-            available = False
-            conflicts.append(
-                {
-                    "equipment_id": equipment.id,
-                    "name": equipment.name,
-                    "required_quantity": required,
-                    "available_quantity": max(0, left),
-                    "conflicting_bookings": conflicting.get(equipment.id, []),
-                }
-            )
-
+    hold_start, hold_end = hold_window(package, start_utc, end_utc)
+    requirements = merge_requirements(
+        [{"equipment_id": item.equipment_id, "quantity": item.quantity} for item in package.items]
+    )
+    conflicts = find_shortfalls(session, requirements, hold_start, hold_end, exclude_booking_id)
     return {
-        "available": available,
+        "available": not conflicts,
         "conflicts": conflicts,
         "hold_start_at": hold_start.isoformat(),
         "hold_end_at": hold_end.isoformat(),
@@ -159,19 +200,17 @@ def check_availability(
         for alt in list_packages(session, active_only=True):
             if alt.id == package.id:
                 continue
-            alt_result = _check_availability_raw(session, alt, start_at, end_at, exclude_booking_id)
-            if alt_result["available"]:
+            if _check_availability_raw(session, alt, start_at, end_at, exclude_booking_id)["available"]:
                 alternatives.append(
                     {
                         "id": alt.id,
                         "name": alt.name,
                         "slug": alt.slug,
                         "category": alt.category.value if hasattr(alt.category, "value") else alt.category,
-                        "base_price": str(alt.base_price),
-                        "price_display": str(alt.base_price),
+                        "base_price": alt.base_price,
                     }
                 )
-            if len(alternatives) >= 3:
+            if len(alternatives) >= MAX_ALTERNATIVES:
                 break
     result["alternatives"] = alternatives
     return result
@@ -181,16 +220,17 @@ def check_package_availability_by_window(
     session: Session,
     *,
     package_slug: str,
-    event_date: str,
-    start_time: str,
-    end_time: str,
+    event_date: str | date,
+    start_time: str | time,
+    end_time: str | time,
     timezone: str | None = None,
     exclude_booking_id: int | None = None,
 ) -> dict[str, Any]:
     """Customer-facing entry point: local date/time -> UTC hold window."""
-    from app.core.time_utils import resolve_window
-
-    start_utc, end_utc = resolve_window(event_date, start_time, end_time, timezone)
+    try:
+        start_utc, end_utc = resolve_window(event_date, start_time, end_time, timezone)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Please provide a valid event date, start time and end time") from exc
     return check_availability(
         session,
         package_slug=package_slug,
@@ -202,46 +242,23 @@ def check_package_availability_by_window(
 
 def assert_available_within_transaction(
     session: Session,
-    booking_start_at: datetime,
-    booking_end_at: datetime,
+    hold_start_at: datetime,
+    hold_end_at: datetime,
     requirements: list[dict[str, Any]],
     exclude_booking_id: int | None = None,
 ) -> None:
-    """Re-check availability holding the transaction write lock.
+    """Re-check availability for a *hold* window while holding the write lock.
 
     Raises :class:`ConflictError` if any component is over-allocated.  The
     caller must already hold SQLite's ``BEGIN IMMEDIATE`` write lock (or
-    PostgreSQL's ``FOR UPDATE`` row locks).
+    PostgreSQL/MySQL ``FOR UPDATE`` row locks) and must pass the hold window
+    (event window plus setup/teardown buffers), not the bare event window.
     """
-    if not requirements:
-        return
-    hold_start = ensure_aware(booking_start_at)
-    hold_end = ensure_aware(booking_end_at)
-    equipment_ids = [r["equipment_id"] for r in requirements]
-    allocated = _allocated_by_equipment(session, equipment_ids, hold_start, hold_end, exclude_booking_id)
-    conflicting = _conflicting_references(session, equipment_ids, hold_start, hold_end, exclude_booking_id)
-
-    conflicts: list[dict[str, Any]] = []
-    for req in requirements:
-        equipment = session.get(Equipment, req["equipment_id"])
-        if equipment is None:
-            continue
-        required = int(req["quantity"])
-        used = int(allocated.get(equipment.id, 0))
-        left = int(equipment.stock_quantity) - used
-        if left < required:
-            conflicts.append(
-                {
-                    "equipment_id": equipment.id,
-                    "name": equipment.name,
-                    "required_quantity": required,
-                    "available_quantity": max(0, left),
-                    "conflicting_bookings": conflicting.get(equipment.id, []),
-                }
-            )
-
+    conflicts = find_shortfalls(
+        session, merge_requirements(requirements), hold_start_at, hold_end_at, exclude_booking_id
+    )
     if conflicts:
         raise ConflictError(
-            "Some requested equipment is already booked for this window",
+            "Some requested equipment is already booked for this time. Try another date, time or package.",
             details={"conflicts": conflicts},
         )

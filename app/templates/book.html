@@ -1,123 +1,232 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon, category_icon %}
+{% block title %}Book your event{% endblock %}
+{% block chat_fab %}{% endblock %}
+
 {% block content %}
-<section class="py-8">
-  <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="mb-6">
-      <h1 class="text-2xl font-bold">Book your event</h1>
-      <p class="text-slate-600">Tell us what you need and we'll check real-time availability and build a quote.</p>
-    </div>
-
-    <!-- Stepper -->
-    <div class="flex items-center gap-2 mb-8">
-      {% for i, label in [(1,"Package"),(2,"Date & time"),(3,"Guests & add-ons"),(4,"Venue & contact"),(5,"Review & book")] %}
-      <div class="flex flex-col items-center" id="step-{{ i }}-badge">
-        <div class="w-8 h-8 rounded-full border flex items-center justify-center text-xs font-bold mb-1 transition" id="step-{{ i }}-circle" style="border-color:#cbd5e1;background:#f3f4f6;color:#6b7280">{{ i }}</div>
-        <span class="text-xs text-slate-500 font-medium transition" id="step-{{ i }}-label">{{ label }}</span>
-      </div>
-      {% if not loop.last %}<div class="h-px w-8 bg-slate-200 mx-2"></div>{% endif %}
+<section class="stage">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-6">
+    <h1 class="text-2xl sm:text-3xl font-bold">Book your event</h1>
+    <p class="text-white/70 mt-1 text-sm sm:text-base">Takes about 2 minutes. You won't pay anything until we confirm.</p>
+    <ol class="steps mt-6" aria-label="Booking progress">
+      {% for label in ['Package', 'Date & time', 'Guests & extras', 'Your details'] %}
+      <li class="step" data-step-indicator="{{ loop.index }}">
+        <div class="step-bar !bg-white/15"><span></span></div>
+        <span class="step-label !text-white/50"><span class="hidden sm:inline">{{ loop.index }}. </span>{{ label }}</span>
+      </li>
       {% endfor %}
-    </div>
-
-    <form id="booking-form" class="space-y-6" novalidate>
-      <!-- Step 1: Package -->
-      <div id="step-1" class="step-content space-y-4">
-        <h2 class="text-lg font-semibold text-slate-900">1. Choose a package</h2>
-        <div id="package-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-        <p class="text-xs text-slate-500 mt-2">Not sure? <a href="/chat" class="text-amber-600 hover:underline">Chat with our assistant</a> for a recommendation.</p>
-      </div>
-
-      <!-- Step 2: Date & time -->
-      <div id="step-2" class="step-content hidden space-y-4">
-        <h2 class="text-lg font-semibold text-slate-900">2. When is your event?</h2>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Event date</label>
-            <input type="date" id="event_date" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500" min="" required>
-          </div>
-          <div class="flex flex-col gap-2">
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="text-xs font-medium text-slate-600">Start</label>
-                <input type="time" id="start_time" value="18:00" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500" required>
-              </div>
-              <div>
-                <label class="text-xs font-medium text-slate-600">End</label>
-                <input type="time" id="end_time" value="22:00" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500" required>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div id="availability-chip" class="hidden p-3 rounded border flex items-center gap-3 text-sm"></div>
-        <p class="text-xs text-slate-500">Back-to-back events are fine — we only block setup/teardown buffers.</p>
-      </div>
-
-      <!-- Step 3: Guests & add-ons -->
-      <div id="step-3" class="step-content hidden space-y-4">
-        <h2 class="text-lg font-semibold text-slate-900">3. Guests & extras</h2>
-        <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Guest count</label>
-          <input type="number" id="guest_count" min="1" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500" required>
-          <p class="text-xs text-slate-500 mt-1">Affects per-guest pricing and package fit.</p>
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-slate-700 mb-3">Add equipment</label>
-          <div id="addon-options" class="space-y-2"></div>
-          <p class="text-xs text-slate-500 mt-2">Optional extras, priced per unit.</p>
-        </div>
-      </div>
-
-      <!-- Step 4: Venue & contact -->
-      <div id="step-4" class="step-content hidden space-y-4">
-        <h2 class="text-lg font-semibold text-slate-900">4. Where & who</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Venue name</label>
-            <input type="text" id="venue_name" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500">
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Address</label>
-            <input type="text" id="venue_address" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500">
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Your name</label>
-            <input type="text" id="customer_name" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500" required>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
-            <input type="email" id="customer_email" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500" required>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Phone</label>
-            <input type="tel" id="customer_phone" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500">
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Promo code</label>
-            <input type="text" id="promo_code" placeholder="e.g. WELCOME10" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500">
-          </div>
-        </div>
-      </div>
-
-      <!-- Step 5: Review & book -->
-      <div id="step-5" class="step-content hidden space-y-4">
-        <h2 class="text-lg font-semibold text-slate-900">5. Review & confirm</h2>
-        <div id="review-summary" class="bg-slate-50 p-4 rounded border border-slate-200 space-y-3"></div>
-        <div id="quote-breakdown" class="bg-white p-4 rounded border border-slate-200 space-y-2"></div>
-        <p id="notes-text" class="text-sm text-slate-600"></p>
-        <button type="submit" id="submit-btn" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-lg transition shadow-lg hover:shadow-xl">Create booking</button>
-        <p class="text-xs text-slate-500 text-center">A 30% deposit is due to confirm; the balance is payable before the event.</p>
-      </div>
-    </form>
-
-    <div id="error-msg" class="hidden p-3 rounded bg-red-50 border border-red-200 text-red-800 text-sm"></div>
+    </ol>
   </div>
 </section>
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid lg:grid-cols-12 gap-8 items-start pb-32 lg:pb-8">
+  <form id="booking-form" class="lg:col-span-8 space-y-6" novalidate>
+    <div data-form-error class="alert alert-danger" hidden role="alert"></div>
+
+    <!-- STEP 1 -->
+    <section data-step="1" aria-labelledby="s1-title">
+      <h2 id="s1-title" class="text-xl font-bold mb-1">Which package fits your event?</h2>
+      <p class="text-sm text-slate-600 mb-5">You can add extra equipment in step 3. <a href="/packages" class="link" target="_blank" rel="noopener">Compare packages</a></p>
+      <div id="package-options" class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Packages">
+        {% for p in packages %}
+        <label class="option-card" data-package="{{ p.slug }}">
+          <input type="radio" name="package_slug" value="{{ p.slug }}" class="sr-only">
+          <span class="check">{{ icon('check', 'w-3.5 h-3.5') }}</span>
+          <span class="flex items-center gap-2 text-brand-600">{{ category_icon(p.category | enum, 'w-5 h-5') }}<span class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ p.category | category_label }}</span></span>
+          <span class="block font-bold mt-2 pr-8">{{ p.name }}</span>
+          <span class="block text-sm text-slate-600 mt-1 line-clamp-2">{{ p.tagline or p.description }}</span>
+          <span class="flex items-center justify-between mt-3 text-sm">
+            <span class="text-slate-500">{% if p.max_guests %}{{ p.min_guests or 1 }}–{{ p.max_guests }}{% else %}{{ p.min_guests or 1 }}+{% endif %} guests</span>
+            <span class="font-bold tabular">from {{ p.base_price | money }}</span>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section data-step="2" hidden aria-labelledby="s2-title">
+      <h2 id="s2-title" class="text-xl font-bold mb-1">When is your event?</h2>
+      <p class="text-sm text-slate-600 mb-5">Enter the time your event runs. We arrive earlier to set up — that's already accounted for.</p>
+      <div class="card card-pad grid gap-4">
+        <div class="grid sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-1">
+            <label class="label" for="event_date">Event date</label>
+            <input id="event_date" name="event_date" type="date" class="input" required>
+          </div>
+          <div>
+            <label class="label" for="start_time">Start time</label>
+            <input id="start_time" name="start_time" type="time" class="input" value="18:00" required>
+          </div>
+          <div>
+            <label class="label" for="end_time">End time</label>
+            <input id="end_time" name="end_time" type="time" class="input" value="22:00" required>
+          </div>
+        </div>
+        <p id="duration-hint" class="hint !mt-0"></p>
+        <div id="availability" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section data-step="3" hidden aria-labelledby="s3-title">
+      <h2 id="s3-title" class="text-xl font-bold mb-1">Guests &amp; extras</h2>
+      <p class="text-sm text-slate-600 mb-5">Guest count helps us size the system correctly.</p>
+      <div class="card card-pad grid gap-5">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="label" for="guest_count">Number of guests</label>
+            <input id="guest_count" name="guest_count" type="number" inputmode="numeric" min="1" class="input" required>
+            <p id="guest-hint" class="hint"></p>
+          </div>
+          <div>
+            <label class="label" for="event_type">Type of event</label>
+            <select id="event_type" name="event_type" class="select">
+              {% for v, l in [('wedding','Wedding'),('corporate','Corporate / conference'),('party','Party / celebration'),('dj','DJ night'),('concert','Concert / live music'),('festival','Festival / outdoor'),('speech','Speech / presentation'),('other','Something else')] %}
+              <option value="{{ v }}" {% if v == 'other' %}selected{% endif %}>{{ l }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        {% if addons %}
+        <div>
+          <p class="label">Add extra equipment <span class="opt">(optional)</span></p>
+          <div class="grid sm:grid-cols-2 gap-3" id="addon-options">
+            {% for a in addons %}
+            <div class="rounded-xl border border-slate-200 p-3 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-semibold">{{ a.name }}</p>
+                {% if a.description %}<p class="text-xs text-slate-500 line-clamp-2 mt-0.5">{{ a.description }}</p>{% endif %}
+                <p class="text-sm font-semibold text-brand-700 mt-1 tabular">{{ a.addon_price | money }} <span class="text-xs font-normal text-slate-500">each</span></p>
+              </div>
+              <div class="qty shrink-0" data-addon="{{ a.id }}" data-name="{{ a.name }}">
+                <button type="button" data-step-by="-1" aria-label="Fewer {{ a.name }}">−</button>
+                <input type="number" min="0" max="{{ [a.stock_quantity, 50] | min }}" value="0" aria-label="{{ a.name }} quantity">
+                <button type="button" data-step-by="1" aria-label="More {{ a.name }}">+</button>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section data-step="4" hidden aria-labelledby="s4-title">
+      <h2 id="s4-title" class="text-xl font-bold mb-1">Your details</h2>
+      <p class="text-sm text-slate-600 mb-5">
+        {% if booking_config.customer %}We've filled in your account details.{% else %}We'll email your confirmation and a private link to manage the booking. <a href="/customer/login?next=/book" class="link">Sign in</a> to keep all bookings in one place.{% endif %}
+      </p>
+      <div class="card card-pad grid gap-4">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="label" for="customer_name">Full name</label>
+            <input id="customer_name" name="customer_name" class="input" autocomplete="name" required minlength="2">
+          </div>
+          <div>
+            <label class="label" for="customer_email">Email</label>
+            <input id="customer_email" name="customer_email" type="email" class="input" autocomplete="email" required>
+          </div>
+          <div>
+            <label class="label" for="customer_phone">Mobile number</label>
+            <input id="customer_phone" name="customer_phone" type="tel" class="input" autocomplete="tel" placeholder="e.g. 0917 123 4567">
+            <p class="hint">So our crew can reach you on the day.</p>
+          </div>
+          <div>
+            <label class="label" for="venue_name">Venue name <span class="opt">(optional)</span></label>
+            <input id="venue_name" name="venue_name" class="input" autocomplete="organization" placeholder="e.g. Grand Ballroom">
+          </div>
+        </div>
+        <div>
+          <label class="label" for="venue_address">Venue address</label>
+          <input id="venue_address" name="venue_address" class="input" autocomplete="street-address" placeholder="Street, city" required>
+        </div>
+        <div>
+          <label class="label" for="customer_notes">Anything we should know? <span class="opt">(optional)</span></label>
+          <textarea id="customer_notes" name="customer_notes" class="textarea" rows="3" placeholder="Load-in access, power availability, song requests for the sound check…"></textarea>
+        </div>
+      </div>
+
+      <div class="card card-pad mt-6">
+        <h3 class="font-bold mb-3">Review your booking</h3>
+        <dl id="review" class="text-sm"></dl>
+        <label class="flex items-start gap-3 mt-5 text-sm text-slate-700">
+          <input type="checkbox" name="agree" class="checkbox mt-0.5" required>
+          <span>I understand this is a booking request. Equipment is held for {{ booking_config.holdHours }} hours, and a {{ deposit_percent }}% deposit confirms the booking.</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- nav -->
+    <div class="flex items-center justify-between gap-3 pt-2">
+      <button type="button" id="back-btn" class="btn btn-ghost" hidden>{{ icon('arrow-left', 'w-4 h-4') }} Back</button>
+      <span></span>
+      <button type="button" id="next-btn" class="btn btn-primary btn-lg hidden lg:inline-flex">Continue {{ icon('arrow-right', 'w-4 h-4') }}</button>
+      <button type="submit" id="submit-btn" class="btn btn-primary btn-lg hidden lg:inline-flex" hidden>{{ icon('check', 'w-4 h-4') }} Send booking request</button>
+    </div>
+  </form>
+
+  <!-- summary -->
+  <aside class="lg:col-span-4 lg:sticky lg:top-24" aria-label="Booking summary">
+    <div class="card overflow-hidden">
+      <div class="px-5 py-4 bg-ink text-white">
+        <p class="text-xs text-white/60">Your booking</p>
+        <p id="sum-package" class="font-bold text-lg">Choose a package</p>
+      </div>
+      <div class="p-5">
+        <dl class="text-sm space-y-2 mb-4">
+          <div class="flex gap-2 text-slate-600">{{ icon('calendar', 'w-4 h-4 mt-0.5 shrink-0') }}<span id="sum-when">Date not set</span></div>
+          <div class="flex gap-2 text-slate-600">{{ icon('users', 'w-4 h-4 mt-0.5 shrink-0') }}<span id="sum-guests">Guests not set</span></div>
+        </dl>
+        <div id="sum-lines" class="text-sm"></div>
+        <div class="price-total"><span>Total</span><span id="sum-total" class="tabular">—</span></div>
+        <p id="sum-deposit" class="text-xs text-slate-500 mt-1"></p>
+
+        <div class="mt-5">
+          <label class="label" for="promo_code">Promo code</label>
+          <div class="flex gap-2">
+            <input id="promo_code" form="booking-form" name="promo_code" class="input uppercase placeholder:normal-case" placeholder="e.g. WELCOME10" autocomplete="off">
+            <button type="button" id="promo-apply" class="btn btn-outline">Apply</button>
+          </div>
+          <p id="promo-msg" class="hint" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+    <div class="mt-4 text-sm text-slate-600 flex gap-2 px-1">{{ icon('shield', 'w-5 h-5 text-emerald-600 shrink-0') }}<span>Free cancellation on pending requests. Confirmed bookings: up to {{ settings.free_cancel_hours }}h before.</span></div>
+  </aside>
+</div>
+
+<!-- mobile summary bar -->
+<div class="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white border-t border-slate-200 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.25)] no-print" style="padding-bottom: env(safe-area-inset-bottom)">
+  <div class="px-4 py-3 flex items-center gap-3">
+    <button type="button" id="m-sum-toggle" class="flex-1 text-left min-w-0">
+      <span class="block text-xs text-slate-500 truncate" id="m-sum-label">Estimated total</span>
+      <span class="block font-display font-bold text-lg tabular" id="m-sum-total">—</span>
+    </button>
+    <button type="button" id="m-next-btn" class="btn btn-primary">Continue {{ icon('arrow-right', 'w-4 h-4') }}</button>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/js/booking.js" defer></script>
 <script>
-window.initialPackage = {{ (package_slug or '') | tojson }};
+  window.BOOKING = {
+    config: {{ booking_config | tojson }},
+    initial: {
+      package: {{ package_slug | tojson }},
+      date: {{ initial_date | tojson }},
+      start: {{ request.query_params.get('start', '') | tojson }},
+      end: {{ request.query_params.get('end', '') | tojson }},
+      guests: {{ request.query_params.get('guests', '') | tojson }},
+      addons: {{ request.query_params.get('addons', '') | tojson }},
+    },
+    packages: {{ packages | map(attribute='slug') | list | tojson }},
+    packageInfo: {
+      {% for p in packages %}{{ p.slug | tojson }}: { name: {{ p.name | tojson }}, min: {{ p.min_guests or 1 }}, max: {{ p.max_guests | tojson }}, setup: {{ p.setup_minutes }}, teardown: {{ p.teardown_minutes }} }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    },
+  };
 </script>
+<script src="/static/js/booking.js?v={{ static_version }}" defer></script>
 {% endblock %}

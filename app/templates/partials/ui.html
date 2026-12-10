@@ -1,0 +1,50 @@
+{%- from "partials/icons.html" import icon, category_icon -%}
+
+{%- macro status_badge(status) -%}
+{%- set s = status | enum -%}
+<span class="badge badge--{{ s }}">{{ s | status_label }}</span>
+{%- endmacro -%}
+
+{%- macro payment_badge(status) -%}
+{%- set s = status | enum -%}
+<span class="badge badge--{{ s }}">{{ s | payment_label }}</span>
+{%- endmacro -%}
+
+{%- macro pkg_visual(p, cls='') -%}
+{%- set cat = p.category | enum -%}
+<div class="pkg-visual cat-{{ cat }} {{ cls }}">
+  {% if p.image_url %}<img src="{{ p.image_url }}" alt="" loading="lazy">{% endif %}
+  <span class="pkg-icon">{{ category_icon(cat, 'w-6 h-6') }}</span>
+  <span class="badge badge--dark no-dot">{{ cat | category_label }}</span>
+</div>
+{%- endmacro -%}
+
+{%- macro price_from(p) -%}
+<span class="text-xs text-slate-500">from</span>
+<span class="font-display text-xl font-bold tabular">{{ p.base_price | money }}</span>
+{%- if (p.pricing_model | enum) == 'per_guest' %}<span class="text-xs text-slate-500">+ {{ p.per_guest_price | money }}/guest over {{ p.min_guests }}</span>{% endif -%}
+{%- endmacro -%}
+
+{%- macro guests_range(p) -%}
+{%- if p.max_guests -%}{{ p.min_guests or 1 }}–{{ p.max_guests }} guests{%- else -%}{{ p.min_guests or 1 }}+ guests{%- endif -%}
+{%- endmacro -%}
+
+{%- macro empty_state(title, text='', icon_name='calendar', action_url=None, action_label=None) -%}
+<div class="empty">
+  <div class="empty-icon">{{ icon(icon_name) }}</div>
+  <h3>{{ title }}</h3>
+  {% if text %}<p class="text-sm max-w-sm mx-auto">{{ text }}</p>{% endif %}
+  {% if action_url %}<a href="{{ action_url }}" class="btn btn-primary mt-5">{{ action_label }} {{ icon('arrow-right', 'w-4 h-4') }}</a>{% endif %}
+</div>
+{%- endmacro -%}
+
+{%- macro date_tile(d) -%}
+<div class="date-tile" aria-hidden="true">
+  <div class="m">{{ d.strftime('%b') }}</div>
+  <div class="d">{{ d.day }}</div>
+</div>
+{%- endmacro -%}
+
+{%- macro booking_when(b) -%}
+{{ b.event_date | date_long }} · {{ b.start_time | time12 }} – {{ b.end_time | time12 }}
+{%- endmacro -%}

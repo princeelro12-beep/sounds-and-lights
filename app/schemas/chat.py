@@ -18,7 +18,7 @@ class ChatSessionCreate(BaseModel):
 
 
 class ChatMessageIn(BaseModel):
-    message: str = Field(min_length=1, max_length=4000)
+    message: str = Field(min_length=1, max_length=1500)
 
 
 class ChatMessageOut(BaseModel):
@@ -39,3 +39,7 @@ class ChatReply(BaseModel):
     suggestions: list[Suggestion] = []
     session_id: str
     booking: dict[str, Any] | None = None
+    #: buttons shown under the reply, e.g. {"type": "link", "label": "Continue booking", "url": "/book?..."}
+    actions: list[dict[str, str]] = []
+    #: which engine answered: "grok", "openai" or "rules"
+    engine: str | None = None

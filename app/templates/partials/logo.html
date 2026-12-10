@@ -1,0 +1,13 @@
+{%- macro logo(dark=false, href='/') -%}
+<a href="{{ href }}" class="flex items-center gap-2.5 shrink-0" aria-label="{{ settings.app_name }} home">
+  <svg class="w-9 h-9" viewBox="0 0 64 64" aria-hidden="true">
+    <defs><linearGradient id="fdg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset=".55" stop-color="#f59e0b"/><stop offset="1" stop-color="#d946ef"/></linearGradient></defs>
+    <rect width="64" height="64" rx="16" fill="{{ '#ffffff14' if dark else '#0b0b12' }}"/>
+    <path d="M20 14h24l-6 14h8L26 52l5-17h-9z" fill="url(#fdg)"/>
+  </svg>
+  <span class="leading-tight">
+    <span class="block font-display font-bold text-[1.05rem] tracking-tight {{ 'text-white' if dark else 'text-ink' }}">{{ settings.app_name }}</span>
+    <span class="block text-[0.7rem] font-medium {{ 'text-white/60' if dark else 'text-slate-500' }}">Sound &amp; Lights Rental</span>
+  </span>
+</a>
+{%- endmacro -%}

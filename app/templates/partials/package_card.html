@@ -1,20 +1,30 @@
-{# Single package card partial #}
-<div class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden" data-pkg-category="{{ p.category }}">
-  <div class="h-48 bg-slate-100 flex items-center justify-center text-slate-400 font-medium relative group">
-    <span class="absolute top-2 right-2 bg-amber-600 text-white text-xs font-bold px-2 py-1 rounded">{{ p.category }}</span>
-    {{ p.name }}
-  </div>
-  <div class="p-5">
-    <h3 class="font-bold text-lg mb-1">{{ p.name }}</h3>
-    <p class="text-slate-600 text-sm mb-3 line-clamp-2">{{ p.tagline or p.description }}</p>
-    <div class="mb-3">
-      <span class="text-xl font-bold text-slate-900">{{ "{:.2f}".format(p.base_price) }}</span>
-      {% if p.pricing_model == "per_guest" %}<span class="text-slate-500 text-sm ml-1">+ per guest (min {{ p.min_guests }})</span>{% else %}<span class="text-slate-500 text-sm ml-1">flat</span>{% endif %}
+{#- Package card. Expects `p` in scope. -#}
+{%- from "partials/icons.html" import icon -%}
+{%- from "partials/ui.html" import pkg_visual, price_from, guests_range -%}
+<article class="card card-hover overflow-hidden flex flex-col" data-pkg-category="{{ p.category | enum }}">
+  <a href="/packages/{{ p.slug }}" class="block" tabindex="-1" aria-hidden="true">{{ pkg_visual(p) }}</a>
+  <div class="p-5 flex flex-col flex-1">
+    <div class="flex items-start justify-between gap-3">
+      <h3 class="text-lg font-bold leading-snug"><a href="/packages/{{ p.slug }}" class="hover:text-brand-600">{{ p.name }}</a></h3>
+      {% if p.is_featured %}<span class="badge badge--amber no-dot shrink-0">{{ icon('star', 'w-3 h-3') }} Popular</span>{% endif %}
     </div>
-    <div class="text-xs text-slate-500 mb-4">{{ p.setup_minutes }} min setup · {{ p.teardown_minutes }} min teardown · {{ p.min_guests }}-{{ p.max_guests or "many" }} guests</div>
-    <div class="flex items-center justify-between">
-      <a href="/packages/{{ p.slug }}" class="text-sm font-medium text-amber-600 hover:underline">Details →</a>
-      <a href="/book?package={{ p.slug }}" class="bg-slate-900 hover:bg-slate-800 text-white text-xs px-3 py-1.5 rounded font-medium transition">Select</a>
+    <p class="text-sm text-slate-600 mt-1 line-clamp-2">{{ p.tagline or p.description }}</p>
+    <ul class="mt-4 space-y-1.5 text-sm text-slate-700">
+      {% for item in p.items[:3] %}
+      <li class="flex items-center gap-2">{{ icon('check', 'w-4 h-4 text-brand-600 shrink-0') }}<span class="truncate">{{ item.quantity }}× {{ item.equipment.name }}</span></li>
+      {% endfor %}
+      {% if p.items | length > 3 %}<li class="text-xs text-slate-500 pl-6">+ {{ p.items | length - 3 }} more items</li>{% endif %}
+    </ul>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-4">
+      <span class="inline-flex items-center gap-1">{{ icon('users', 'w-3.5 h-3.5') }} {{ guests_range(p) }}</span>
+      <span class="inline-flex items-center gap-1">{{ icon('clock', 'w-3.5 h-3.5') }} Setup incl.</span>
+    </div>
+    <div class="mt-auto pt-5 flex items-end justify-between gap-3">
+      <div class="flex flex-col">{{ price_from(p) }}</div>
+      <div class="flex gap-2">
+        <a href="/packages/{{ p.slug }}" class="btn btn-outline btn-sm">Details</a>
+        <a href="/book?package={{ p.slug }}" class="btn btn-dark btn-sm">Book</a>
+      </div>
     </div>
   </div>
-</div>
+</article>

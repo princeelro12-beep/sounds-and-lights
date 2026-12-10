@@ -1,40 +1,47 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Manage your booking{% endblock %}
+
 {% block content %}
-<section class="py-10 max-w-lg mx-auto px-4 sm:px-6 lg:px-8">
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
-    <h1 class="text-2xl font-bold mb-2">Look up your booking</h1>
-    <p class="text-slate-600 mb-6">Enter your booking reference and email address.</p>
-    <form id="lookup-form" class="space-y-4">
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Reference</label>
-        <input type="text" id="ref" placeholder="FDP-XYZ123" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500" required>
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
-        <input type="email" id="email" placeholder="you@example.com" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500" required>
-      </div>
-      <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2.5 rounded-lg transition">View booking</button>
-    </form>
-    <div id="lookup-error" class="hidden mt-3 p-3 rounded bg-red-50 border border-red-200 text-red-800 text-sm"></div>
+<section class="stage stage-grid">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 grid md:grid-cols-2 gap-10 items-center">
+    <div>
+      <h1 class="text-3xl sm:text-4xl font-bold">Manage your booking</h1>
+      <p class="text-white/70 mt-3 leading-relaxed">Check your booking status, see what's included, view your balance or cancel — no account needed.</p>
+      <ul class="mt-6 space-y-3 text-sm text-white/80">
+        <li class="flex gap-2">{{ icon('check', 'w-5 h-5 text-brand-300') }} Your reference starts with <strong class="text-white">FDP-</strong> and is in your confirmation email</li>
+        <li class="flex gap-2">{{ icon('check', 'w-5 h-5 text-brand-300') }} Use the email address you booked with</li>
+      </ul>
+      <p class="mt-8 text-sm text-white/60">Have an account? <a href="/customer/login?next=/customer/bookings" class="text-brand-300 font-semibold hover:underline">Sign in to see all bookings</a></p>
+    </div>
+
+    <div class="card card-pad text-slate-900 shadow-2xl">
+      {% if notice %}<div class="alert alert-info mb-5">{{ icon('lock') }}<div>{{ notice }}</div></div>{% endif %}
+      {% if error %}<div class="alert alert-danger mb-5" role="alert">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
+      <form method="post" action="/booking/lookup" class="space-y-4" id="lookup-form">
+        <div>
+          <label class="label" for="reference">Booking reference</label>
+          <input id="reference" name="reference" class="input uppercase tracking-wider font-semibold" placeholder="FDP-ABC123" value="{{ reference or '' }}" required maxlength="24" autocomplete="off" {% if not reference %}autofocus{% endif %}>
+        </div>
+        <div>
+          <label class="label" for="email">Email address</label>
+          <input id="email" name="email" type="email" class="input" placeholder="you@example.com" value="{{ email or '' }}" required autocomplete="email" {% if reference %}autofocus{% endif %}>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('search', 'w-4 h-4') }} Find my booking</button>
+      </form>
+      <p class="text-xs text-slate-500 mt-4 text-center">Can't find it? Call <a class="link" href="tel:{{ settings.contact_phone | replace(' ', '') }}">{{ settings.contact_phone }}</a></p>
+    </div>
   </div>
 </section>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-document.getElementById("lookup-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const ref = document.getElementById("ref").value.trim();
-  const email = document.getElementById("email").value.trim();
-  const err = document.getElementById("lookup-error");
-  err.classList.add("hidden");
-  try {
-    const data = await window.apiFetch(`/api/bookings/${encodeURIComponent(ref)}?email=${encodeURIComponent(email)}`);
-    window.location.href = `/booking/${data.reference}`;
-  } catch (errObj) {
-    err.textContent = errObj.message || "Booking not found. Check your reference and email.";
-    err.classList.remove("hidden");
-  }
+document.getElementById("lookup-form").addEventListener("submit", (e) => {
+  const ref = e.target.elements.reference;
+  ref.value = ref.value.trim().toUpperCase();
+  if (ref.value && !ref.value.startsWith("FDP-") && /^[A-Z0-9]{6}$/.test(ref.value)) ref.value = "FDP-" + ref.value;
+  FD.setLoading(e.target.querySelector("button[type=submit]"), true, "Searching…");
 });
 </script>
 {% endblock %}

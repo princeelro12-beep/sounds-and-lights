@@ -20,13 +20,16 @@ from app.models.enums import (
     BookingSource,
     BookingStatus,
     ChatRole,
+    ConversationStatus,
     DiscountType,
     EquipmentCategory,
+    MessageSenderType,
     PackageCategory,
     PaymentStatus,
     PricingModel,
 )
 from app.models.equipment import Equipment
+from app.models.message import Conversation, Message
 from app.models.package import Package, PackageItem
 from app.models.promo import PromoCode
 from app.models.types import UtcDateTime
@@ -46,10 +49,14 @@ __all__ = [
     "ChatMessage",
     "ChatRole",
     "ChatSession",
+    "Conversation",
+    "ConversationStatus",
     "CustomerUser",
     "DiscountType",
     "Equipment",
     "EquipmentCategory",
+    "Message",
+    "MessageSenderType",
     "Package",
     "PackageCategory",
     "PackageItem",

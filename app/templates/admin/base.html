@@ -1,0 +1,99 @@
+{%- from "partials/icons.html" import icon -%}
+{%- from "partials/logo.html" import logo -%}
+<!doctype html>
+<html lang="en">
+<head>
+  {% include "partials/head.html" %}
+  <title>{% block title %}Admin{% endblock %} · {{ settings.app_name }} Admin</title>
+  <meta name="robots" content="noindex">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="min-h-screen antialiased">
+  <a href="#main" class="skip-link">Skip to content</a>
+  {%- set nav = [
+    (None, 'Operations'),
+    ('dashboard', '/admin/dashboard', 'layout', 'Dashboard'),
+    ('bookings', '/admin/bookings', 'calendar', 'Bookings'),
+    ('schedule', '/admin/schedule', 'clock', 'Schedule'),
+    ('messages', '/admin/messages', 'message', 'Messages'),
+    (None, 'Catalogue'),
+    ('packages', '/admin/packages', 'package', 'Packages'),
+    ('inventory', '/admin/inventory', 'boxes', 'Inventory'),
+    ('promos', '/admin/promos', 'tag', 'Promo codes'),
+    (None, 'Business'),
+    ('customers', '/admin/customers', 'users', 'Customers'),
+    ('earnings', '/admin/earnings', 'chart', 'Earnings'),
+  ] -%}
+
+  <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-ink text-white flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200" aria-label="Admin navigation">
+    <div class="h-16 flex items-center px-5 border-b border-white/10">{{ logo(dark=true, href='/admin/dashboard') }}</div>
+    <nav class="admin-nav flex-1 overflow-y-auto px-3 pb-4">
+      {% for item in nav %}
+        {% if item[0] is none %}
+        <p class="section">{{ item[1] }}</p>
+        {% else %}
+        {% set key, href, ic, label = item %}
+        <a href="{{ href }}" {% if active_page == key %}aria-current="page"{% endif %}>
+          {{ icon(ic) }} {{ label }}
+          {% if key == 'bookings' %}<span class="count" data-badge="pending" hidden></span>{% endif %}
+          {% if key == 'messages' %}<span class="count" data-badge="unread" hidden></span>{% endif %}
+        </a>
+        {% endif %}
+      {% endfor %}
+      <p class="section">Site</p>
+      <a href="/" target="_blank" rel="noopener">{{ icon('external') }} View website</a>
+    </nav>
+    <div class="border-t border-white/10 p-3">
+      <div class="dropdown">
+        <button type="button" class="w-full flex items-center gap-3 rounded-xl p-2 hover:bg-white/5 text-left" data-toggle="#admin-menu" aria-haspopup="true">
+          <span class="avatar">{% if admin.profile_image_url %}<img src="{{ admin.profile_image_url }}" alt="">{% else %}{{ (admin.full_name or admin.username)[:1] | upper }}{% endif %}</span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-semibold truncate">{{ admin.full_name or admin.username }}</span><span class="block text-xs text-white/50 capitalize">{{ admin.role | enum }}</span></span>
+          {{ icon('chevron-down', 'w-4 h-4 text-white/40') }}
+        </button>
+        <div id="admin-menu" class="dropdown-menu !top-auto bottom-[calc(100%+0.5rem)] !left-0 !right-0 text-slate-900" hidden>
+          <a class="dropdown-item" href="/admin/profile">{{ icon('settings') }} Profile &amp; password</a>
+          <button type="button" class="dropdown-item text-red-600" data-logout="/api/admin/auth/logout" data-redirect="/admin/login">{{ icon('log-out') }} Sign out</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div id="sidebar-backdrop" class="fixed inset-0 z-40 bg-ink/60 lg:hidden" hidden></div>
+
+  <div class="lg:pl-64 min-h-screen flex flex-col">
+    <header class="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur border-b border-slate-200">
+      <div class="h-full px-4 sm:px-6 lg:px-8 flex items-center gap-3">
+        <button type="button" id="sidebar-open" class="lg:hidden btn btn-ghost btn-icon -ml-2" aria-label="Open menu" aria-controls="admin-sidebar">{{ icon('menu') }}</button>
+        <div class="flex-1 min-w-0">{% block page_header %}<h1 class="text-lg font-bold truncate">{{ self.title() }}</h1>{% endblock %}</div>
+        {% block header_actions %}{% endblock %}
+      </div>
+    </header>
+    <main id="main" class="flex-1 p-4 sm:p-6 lg:p-8">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <div id="toast-region" role="status" aria-live="polite"></div>
+  <script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const sidebar = document.getElementById("admin-sidebar");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    const open = () => { sidebar.classList.remove("-translate-x-full"); backdrop.hidden = false; document.body.style.overflow = "hidden"; };
+    const close = () => { sidebar.classList.add("-translate-x-full"); backdrop.hidden = true; document.body.style.overflow = ""; };
+    document.getElementById("sidebar-open").addEventListener("click", open);
+    backdrop.addEventListener("click", close);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !backdrop.hidden) close(); });
+
+    const setBadge = (name, n) => {
+      const el = document.querySelector(`[data-badge="${name}"]`);
+      if (el) { el.textContent = n; el.hidden = !(n > 0); }
+    };
+    window.refreshAdminBadges = () => {
+      FD.api("/api/admin/dashboard/stats").then(s => setBadge("pending", s.pending_bookings)).catch(() => {});
+      FD.api("/api/admin/messages/unread-count").then(r => setBadge("unread", r.count)).catch(() => {});
+    };
+    refreshAdminBadges();
+  });
+  </script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

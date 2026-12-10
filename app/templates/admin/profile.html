@@ -1,0 +1,99 @@
+{% extends "admin/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Profile{% endblock %}
+
+{% block content %}
+<div class="grid xl:grid-cols-3 gap-6 items-start max-w-6xl">
+  <div class="card card-pad text-center">
+    <div class="relative inline-block">
+      <span id="avatar" class="avatar !w-24 !h-24 !text-3xl mx-auto">{% if admin.profile_image_url %}<img src="{{ admin.profile_image_url }}" alt="Profile photo">{% else %}{{ (admin.full_name or admin.username)[:1] | upper }}{% endif %}</span>
+    </div>
+    <p class="font-bold text-lg mt-3">{{ admin.full_name or admin.username }}</p>
+    <p class="text-sm text-slate-500 capitalize">@{{ admin.username }} · {{ admin.role | enum }}</p>
+    <div class="flex justify-center gap-2 mt-4">
+      <label class="btn btn-outline btn-sm cursor-pointer">{{ icon('upload', 'w-4 h-4') }} Upload photo<input type="file" id="photo" accept="image/jpeg,image/png,image/webp" class="sr-only"></label>
+      <button type="button" id="remove-photo" class="btn btn-ghost btn-sm" {% if not admin.profile_image_url %}hidden{% endif %}>Remove</button>
+    </div>
+    <p class="text-xs text-slate-500 mt-2">JPEG, PNG or WebP · max 2 MB</p>
+  </div>
+
+  <form id="profile-form" class="card xl:col-span-2" novalidate>
+    <div class="card-header"><h2 class="card-title">Account details</h2></div>
+    <div class="p-5 grid sm:grid-cols-2 gap-4">
+      <div data-form-error class="alert alert-danger sm:col-span-2" hidden></div>
+      <div><label class="label" for="full_name">Full name</label><input id="full_name" name="full_name" class="input" value="{{ admin.full_name or '' }}" maxlength="160"></div>
+      <div><label class="label" for="email">Email</label><input id="email" name="email" type="email" class="input" value="{{ admin.email }}" required><p class="hint">New-booking alerts go to the address in your settings file.</p></div>
+    </div>
+    <div class="px-5 py-4 border-t border-slate-100 flex justify-end"><button type="submit" class="btn btn-primary">Save changes</button></div>
+  </form>
+
+  <form id="password-form" class="card xl:col-start-2 xl:col-span-2" novalidate>
+    <div class="card-header"><h2 class="card-title">Change password</h2></div>
+    <div class="p-5 grid sm:grid-cols-3 gap-4">
+      <div data-form-error class="alert alert-danger sm:col-span-3" hidden></div>
+      <div><label class="label" for="current_password">Current password</label><input id="current_password" name="current_password" type="password" class="input" autocomplete="current-password" required></div>
+      <div><label class="label" for="new_password">New password</label><input id="new_password" name="new_password" type="password" class="input" autocomplete="new-password" minlength="8" required></div>
+      <div><label class="label" for="confirm_password">Confirm</label><input id="confirm_password" name="confirm_password" type="password" class="input" autocomplete="new-password" required></div>
+    </div>
+    <div class="px-5 py-4 border-t border-slate-100 flex justify-end"><button type="submit" class="btn btn-dark">Update password</button></div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const avatar = document.getElementById("avatar");
+  const removeBtn = document.getElementById("remove-photo");
+  document.getElementById("photo").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { FD.toast("That image is larger than 2 MB.", "error"); return; }
+    const fd = new FormData(); fd.append("file", file);
+    try {
+      const r = await FD.api("/api/admin/profile/upload-image", { method: "POST", body: fd });
+      avatar.innerHTML = `<img src="${FD.escapeHtml(r.url)}" alt="Profile photo">`;
+      removeBtn.hidden = false;
+      FD.toast("Photo updated.", "success");
+    } catch (err) { FD.toast(err.message, "error"); }
+    e.target.value = "";
+  });
+  removeBtn.addEventListener("click", async () => {
+    try {
+      await FD.api("/api/admin/profile", { method: "PATCH", body: { profile_image_url: null } });
+      avatar.textContent = {{ (admin.full_name or admin.username)[:1] | upper | tojson }};
+      removeBtn.hidden = true;
+      FD.toast("Photo removed.", "success");
+    } catch (err) { FD.toast(err.message, "error"); }
+  });
+
+  const profile = document.getElementById("profile-form");
+  profile.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = FD.formData(profile);
+    FD.clearErrors(profile);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return FD.fieldError(profile, "email", "Enter a valid email address");
+    const btn = profile.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Saving…");
+    try { await FD.api("/api/admin/profile", { method: "PATCH", body: { full_name: d.full_name, email: d.email } }); FD.toast("Profile saved.", "success"); }
+    catch (err) { FD.showFormError(profile, err); }
+    finally { FD.setLoading(btn, false); }
+  });
+
+  const pw = document.getElementById("password-form");
+  pw.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = FD.formData(pw);
+    FD.clearErrors(pw);
+    if (!d.current_password) return FD.fieldError(pw, "current_password", "Enter your current password");
+    if ((d.new_password || "").length < 8) return FD.fieldError(pw, "new_password", "Use at least 8 characters");
+    if (d.new_password !== d.confirm_password) return FD.fieldError(pw, "confirm_password", "Passwords don't match");
+    const btn = pw.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Updating…");
+    try { await FD.api("/api/admin/profile/change-password", { method: "POST", body: { current_password: d.current_password, new_password: d.new_password } }); pw.reset(); FD.toast("Password updated.", "success"); }
+    catch (err) { FD.showFormError(pw, err); }
+    finally { FD.setLoading(btn, false); }
+  });
+});
+</script>
+{% endblock %}

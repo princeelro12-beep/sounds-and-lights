@@ -34,6 +34,10 @@ _NAME_RE = re.compile(
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _PHONE_RE = re.compile(r"(\+?\d[\d\s\-()]{7,}\d)")
 _PROMO_RE = re.compile(r"\b(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{3,}\b")
+_PROMO_CONTEXT_RE = re.compile(
+    r"\b(?:promo|coupon|voucher|discount)(?:\s*code)?\s*(?:is|:|=|-)?\s*([A-Za-z0-9_-]{3,40})\b",
+    re.IGNORECASE,
+)
 _DATE_TOKEN_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -161,9 +165,16 @@ def parse_phone(text: str) -> str | None:
 
 
 def parse_promo(text: str) -> str | None:
-    for match in _PROMO_RE.finditer(text.upper()):
-        return match.group(0)
-    return None
+    """Only treat a token as a promo code when the user says so ("promo code X").
+
+    Matching any letter+digit token caught things like "6PM" and "10PM".
+    """
+    match = _PROMO_CONTEXT_RE.search(text)
+    if not match:
+        return None
+    code = match.group(1).upper()
+    said_code = "code" in match.group(0).lower()
+    return code if said_code or any(ch.isdigit() for ch in code) else None
 
 
 def extract_entities(text: str, intent: str = "") -> dict:

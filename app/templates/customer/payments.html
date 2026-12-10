@@ -1,0 +1,77 @@
+{% extends "customer/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/ui.html" import status_badge, payment_badge, empty_state %}
+{% block title %}Payments{% endblock %}
+
+{% block portal_header %}
+<p class="text-white/60 text-sm">Your account</p>
+<h1 class="text-2xl sm:text-3xl font-bold">Payments</h1>
+{% endblock %}
+
+{% block portal %}
+{%- set active = bookings | selectattr('is_active') | list -%}
+{%- set paid_total = namespace(v=0) -%}
+{%- for b in bookings if (b.status | enum) in ('confirmed', 'completed', 'pending') %}{% set paid_total.v = paid_total.v + b.amount_paid %}{% endfor -%}
+<div class="space-y-6">
+  <div class="grid sm:grid-cols-3 gap-4">
+    <div class="card stat">
+      <p class="stat-label">{{ icon('wallet', 'w-4 h-4') }} Outstanding balance</p>
+      <p class="stat-value text-brand-700">{{ summary.balance_due | money }}</p>
+      <p class="stat-sub">Across {{ active | length }} active booking{{ '' if active | length == 1 else 's' }}</p>
+    </div>
+    <div class="card stat">
+      <p class="stat-label">{{ icon('check-circle', 'w-4 h-4') }} Paid so far</p>
+      <p class="stat-value">{{ paid_total.v | money }}</p>
+      <p class="stat-sub">Deposits and payments we've recorded</p>
+    </div>
+    <div class="card stat">
+      <p class="stat-label">{{ icon('shield', 'w-4 h-4') }} Deposit policy</p>
+      <p class="stat-value">{{ deposit_percent }}%</p>
+      <p class="stat-sub">confirms a booking; balance due before the event</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Booking payments</h2></div>
+    {% if bookings %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Booking</th><th>Event</th><th>Status</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th></th></tr></thead>
+        <tbody>
+          {% for b in bookings %}
+          {% set live = (b.status | enum) in ('pending', 'confirmed', 'completed') %}
+          <tr>
+            <td><a href="/customer/booking/{{ b.id }}" class="font-semibold hover:text-brand-600">{{ b.package_name }}</a><div class="text-xs font-mono text-slate-400">{{ b.reference }}</div></td>
+            <td class="whitespace-nowrap">{{ b.event_date | date_long }}</td>
+            <td>{% if live %}{{ payment_badge(b.payment_status) }}{% else %}{{ status_badge(b.status) }}{% endif %}</td>
+            <td class="num">{{ b.total | money }}</td>
+            <td class="num">{{ b.amount_paid | money if live else '—' }}</td>
+            <td class="num font-semibold {{ 'text-brand-700' if live and b.balance_due > 0 else '' }}">{{ b.balance_due | money if live else '—' }}</td>
+            <td class="text-right"><a href="/customer/booking/{{ b.id }}" class="btn btn-ghost btn-sm" aria-label="View {{ b.reference }}">{{ icon('chevron-right', 'w-4 h-4') }}</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ empty_state('No payments yet', 'Once you book, deposits and balances for each event will appear here.', 'wallet', '/book', 'Book an event') }}
+    {% endif %}
+  </div>
+
+  <div class="card card-pad grid md:grid-cols-[auto_1fr] gap-5">
+    <span class="icon-tile">{{ icon('info') }}</span>
+    <div>
+      <h2 class="font-bold text-lg">How to pay</h2>
+      <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+        Once we confirm your booking, we'll send payment instructions by email. Please include your booking reference
+        (e.g. <span class="font-mono">FDP-ABC123</span>) with every payment so we can match it quickly. Your balance here updates as soon as our team records the payment.
+      </p>
+      <div class="flex flex-wrap gap-3 mt-4">
+        <a href="tel:{{ settings.contact_phone | replace(' ', '') }}" class="btn btn-outline btn-sm">{{ icon('phone', 'w-4 h-4') }} {{ settings.contact_phone }}</a>
+        <a href="mailto:{{ settings.contact_email }}" class="btn btn-outline btn-sm">{{ icon('mail', 'w-4 h-4') }} {{ settings.contact_email }}</a>
+        <a href="/customer/messages" class="btn btn-outline btn-sm">{{ icon('message', 'w-4 h-4') }} Message us</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

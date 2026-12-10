@@ -1,0 +1,112 @@
+{% extends "customer/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Account settings{% endblock %}
+
+{% block portal_header %}
+<p class="text-white/60 text-sm">Your account</p>
+<h1 class="text-2xl sm:text-3xl font-bold">Account settings</h1>
+{% endblock %}
+
+{% block portal %}
+<div class="grid xl:grid-cols-2 gap-6 items-start">
+  <form id="profile-form" class="card" novalidate>
+    <div class="card-header"><h2 class="card-title">Personal details</h2></div>
+    <div class="p-5 space-y-4">
+      <div data-form-error class="alert alert-danger" hidden role="alert"></div>
+      <div>
+        <label class="label" for="full_name">Full name</label>
+        <input id="full_name" name="full_name" class="input" value="{{ customer.full_name or '' }}" autocomplete="name" maxlength="160">
+        <p class="hint">Used to pre-fill your bookings.</p>
+      </div>
+      <div>
+        <label class="label" for="email">Email</label>
+        <input id="email" name="email" type="email" class="input" value="{{ customer.email }}" autocomplete="email" required>
+        <p class="hint">Booking confirmations and updates are sent here.</p>
+      </div>
+      <dl class="rounded-xl bg-slate-50 p-3 text-sm">
+        <div class="kv !py-1.5"><dt>Username</dt><dd>{{ customer.username }}</dd></div>
+        <div class="kv !py-1.5"><dt>Member since</dt><dd>{{ customer.created_at | local_date }}</dd></div>
+      </dl>
+    </div>
+    <div class="px-5 py-4 border-t border-slate-100 flex justify-end"><button type="submit" class="btn btn-primary">Save changes</button></div>
+  </form>
+
+  <form id="password-form" class="card" novalidate>
+    <div class="card-header"><h2 class="card-title">Change password</h2></div>
+    <div class="p-5 space-y-4">
+      <div data-form-error class="alert alert-danger" hidden role="alert"></div>
+      <div>
+        <label class="label" for="current_password">Current password</label>
+        <div class="input-group">
+          <input id="current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+          <button type="button" class="input-addon btn btn-ghost btn-icon !w-9 !h-9" data-password-toggle aria-label="Show password">{{ icon('eye', 'w-4 h-4') }}</button>
+        </div>
+      </div>
+      <div>
+        <label class="label" for="new_password">New password</label>
+        <div class="input-group">
+          <input id="new_password" name="new_password" type="password" class="input" autocomplete="new-password" minlength="8" required>
+          <button type="button" class="input-addon btn btn-ghost btn-icon !w-9 !h-9" data-password-toggle aria-label="Show password">{{ icon('eye', 'w-4 h-4') }}</button>
+        </div>
+        <p class="hint">At least 8 characters.</p>
+      </div>
+      <div>
+        <label class="label" for="confirm_password">Confirm new password</label>
+        <input id="confirm_password" name="confirm_password" type="password" class="input" autocomplete="new-password" required>
+      </div>
+    </div>
+    <div class="px-5 py-4 border-t border-slate-100 flex justify-end"><button type="submit" class="btn btn-dark">Update password</button></div>
+  </form>
+
+  <div class="card card-pad xl:col-span-2 flex flex-col sm:flex-row sm:items-center gap-4">
+    <span class="icon-tile">{{ icon('log-out') }}</span>
+    <div class="flex-1"><p class="font-semibold">Sign out</p><p class="text-sm text-slate-500">You'll need your password to sign back in.</p></div>
+    <button type="button" class="btn btn-outline" data-logout="/api/customer/auth/logout">Sign out</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block portal_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const profile = document.getElementById("profile-form");
+  profile.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = FD.formData(profile);
+    FD.clearErrors(profile);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return FD.fieldError(profile, "email", "Enter a valid email address");
+    const btn = profile.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Saving…");
+    try {
+      await FD.api("/api/customer/profile", { method: "PATCH", body: { full_name: data.full_name, email: data.email } });
+      FD.toast("Your details have been saved.", "success");
+    } catch (err) {
+      FD.showFormError(profile, err);
+    } finally {
+      FD.setLoading(btn, false);
+    }
+  });
+
+  const pw = document.getElementById("password-form");
+  pw.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = FD.formData(pw);
+    FD.clearErrors(pw);
+    if (!data.current_password) return FD.fieldError(pw, "current_password", "Enter your current password");
+    if ((data.new_password || "").length < 8) return FD.fieldError(pw, "new_password", "Use at least 8 characters");
+    if (data.new_password !== data.confirm_password) return FD.fieldError(pw, "confirm_password", "Passwords don't match");
+    const btn = pw.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Updating…");
+    try {
+      await FD.api("/api/customer/profile/change-password", { method: "POST", body: { current_password: data.current_password, new_password: data.new_password } });
+      pw.reset();
+      FD.toast("Password updated.", "success");
+    } catch (err) {
+      FD.showFormError(pw, err);
+    } finally {
+      FD.setLoading(btn, false);
+    }
+  });
+});
+</script>
+{% endblock %}

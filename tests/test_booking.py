@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from helpers import FUTURE_ISO
+
 from app.core.config import settings
 
 
 def _base_payload():
     return {
         "package_slug": "acoustic-set",
-        "event_date": "2026-12-20",
+        "event_date": FUTURE_ISO,
         "start_time": "18:00",
         "end_time": "22:00",
         "timezone": "America/New_York",
@@ -66,7 +68,24 @@ def test_lookup_by_email_mismatch_404(client):
 def test_cancel_pending(client):
     r = client.post("/api/bookings", json=_base_payload())
     ref = r.json()["reference"]
-    r = client.post(f"/api/bookings/{ref}/cancel", json={"cancel_reason": "changed mind"})
+    r = client.post(
+        f"/api/bookings/{ref}/cancel?email=alice@example.com", json={"cancel_reason": "changed mind"}
+    )
+    assert r.status_code == 200
+    assert r.json()["status"] == "cancelled"
+
+
+def test_lookup_and_cancel_require_email_or_token(client):
+    created = client.post("/api/bookings", json=_base_payload()).json()
+    ref, token = created["reference"], created["access_token"]
+
+    # a bare reference is not enough to read or cancel someone's booking
+    assert client.get(f"/api/bookings/{ref}").status_code == 404
+    assert client.post(f"/api/bookings/{ref}/cancel", json={}).status_code == 404
+    assert client.get(f"/api/bookings/{ref}?token=wrong").status_code == 404
+
+    assert client.get(f"/api/bookings/{ref}?email=ALICE@example.com").status_code == 200
+    r = client.post(f"/api/bookings/{ref}/cancel?token={token}", json={})
     assert r.status_code == 200
     assert r.json()["status"] == "cancelled"
 
@@ -82,7 +101,6 @@ def test_invalid_status_transition(client):
     r = client.patch(
         "/api/admin/bookings/1/status",
         json={"status": "completed"},
-        cookies=cookies,
         headers=headers,
     )
     # booking id 1 doesn't exist yet -> 404; either way not a silent 200

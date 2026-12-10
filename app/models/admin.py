@@ -17,6 +17,7 @@ class AdminUser(Base, TimestampMixin):
     email: Mapped[str] = mapped_column(String(200), nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str | None] = mapped_column(String(160))
+    profile_image_url: Mapped[str | None] = mapped_column(String(500))
     role: Mapped[AdminRole] = mapped_column(enum_column(AdminRole), default=AdminRole.ADMIN, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 

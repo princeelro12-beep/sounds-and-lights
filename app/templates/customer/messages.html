@@ -1,0 +1,113 @@
+{% extends "customer/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Messages{% endblock %}
+
+{% block portal_header %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div><p class="text-white/60 text-sm">Your account</p><h1 class="text-2xl sm:text-3xl font-bold">Messages</h1></div>
+  <button type="button" class="btn btn-primary btn-sm" data-modal-open="new-conv">{{ icon('plus', 'w-4 h-4') }} New message</button>
+</div>
+{% endblock %}
+
+{% block portal %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Conversations with our team</h2>
+    <p class="text-xs text-slate-500 hidden sm:block">We usually reply within a few hours during business hours.</p>
+  </div>
+  <ul id="conv-list" class="divide-y divide-slate-100" aria-busy="true">
+    {% for _ in range(3) %}<li class="p-5 flex gap-4"><div class="skeleton w-10 h-10 !rounded-full"></div><div class="flex-1 space-y-2"><div class="skeleton h-4 w-1/3"></div><div class="skeleton h-3 w-2/3"></div></div></li>{% endfor %}
+  </ul>
+</div>
+
+<div id="new-conv" class="modal" role="dialog" aria-modal="true" aria-labelledby="new-conv-title" hidden>
+  <div class="modal-backdrop" data-modal-close></div>
+  <form id="new-conv-form" class="modal-panel" novalidate>
+    <div class="modal-head">
+      <div><h2 id="new-conv-title" class="text-lg font-bold">New message</h2><p class="text-sm text-slate-500">Ask a question or request a change.</p></div>
+      <button type="button" class="btn btn-ghost btn-icon" data-modal-close aria-label="Close">{{ icon('x') }}</button>
+    </div>
+    <div class="modal-body space-y-4">
+      <div data-form-error class="alert alert-danger" hidden role="alert"></div>
+      <div>
+        <label class="label" for="nc-booking">About a booking <span class="opt">(optional)</span></label>
+        <select id="nc-booking" name="booking_id" class="select">
+          <option value="">General question</option>
+          {% for b in bookings %}<option value="{{ b.id }}" data-ref="{{ b.reference }}" {% if preselect_booking and preselect_booking == b.id | string %}selected{% endif %}>{{ b.reference }} — {{ b.package_name }} ({{ b.event_date | date_long }})</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="label" for="nc-subject">Subject</label>
+        <input id="nc-subject" name="subject" class="input" maxlength="200" required placeholder="e.g. Can we add two more wireless mics?">
+      </div>
+      <div>
+        <label class="label" for="nc-content">Message</label>
+        <textarea id="nc-content" name="content" class="textarea" rows="5" maxlength="5000" required></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
+      <button type="submit" class="btn btn-primary">{{ icon('send', 'w-4 h-4') }} Send message</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block portal_js %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const list = document.getElementById("conv-list");
+  const form = document.getElementById("new-conv-form");
+  const booking = form.elements.booking_id;
+  const subject = form.elements.subject;
+
+  booking.addEventListener("change", () => {
+    const opt = booking.selectedOptions[0];
+    if (opt.value && !subject.value) subject.value = `Question about booking ${opt.dataset.ref}`;
+  });
+  if (booking.value) { booking.dispatchEvent(new Event("change")); FD.openModal("new-conv"); setTimeout(() => form.elements.content.focus(), 60); }
+
+  try {
+    const convs = await FD.api("/api/customer/messages");
+    list.removeAttribute("aria-busy");
+    if (!convs.length) {
+      list.outerHTML = `<div class="empty"><div class="empty-icon">${FD.icon("info")}</div><h3>No messages yet</h3>
+        <p class="text-sm max-w-sm mx-auto">Have a question about your event or need to change something? Send us a message.</p>
+        <button type="button" class="btn btn-primary mt-5" onclick="FD.openModal('new-conv')">Write a message</button></div>`;
+      return;
+    }
+    list.innerHTML = convs.map(c => `
+      <li><a href="/customer/messages/${c.id}" class="flex gap-4 px-5 py-4 hover:bg-slate-50 ${c.unread_count ? "bg-amber-50/50" : ""}">
+        <span class="avatar !bg-ink !text-amber-300 text-xs">FD</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2"><p class="font-semibold truncate ${c.unread_count ? "" : "text-slate-800"}">${FD.escapeHtml(c.subject)}</p>
+            ${c.unread_count ? `<span class="badge badge--amber no-dot">${c.unread_count} new</span>` : ""}</div>
+          <p class="text-sm text-slate-500 truncate">${FD.escapeHtml(c.last_message_preview || "")}</p>
+          <p class="text-xs text-slate-400 mt-1">${c.booking_reference ? `<span class="font-mono">${FD.escapeHtml(c.booking_reference)}</span> · ` : ""}<span class="badge badge--${c.status} !py-0">${FD.titleCase(c.status)}</span></p>
+        </div>
+        <span class="text-xs text-slate-400 whitespace-nowrap">${FD.timeAgo(c.last_message_at)}</span>
+      </a></li>`).join("");
+  } catch (err) {
+    list.innerHTML = `<li class="p-5"><div class="alert alert-danger">${FD.icon("alert")}<div>${FD.escapeHtml(err.message)}</div></div></li>`;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = FD.formData(form);
+    FD.clearErrors(form);
+    if ((data.subject || "").length < 3) return FD.fieldError(form, "subject", "Add a short subject (3+ characters)");
+    if (!data.content) return FD.fieldError(form, "content", "Write your message");
+    const btn = form.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Sending…");
+    try {
+      const conv = await FD.api("/api/customer/messages", { method: "POST", body: { subject: data.subject, content: data.content, booking_id: data.booking_id ? Number(data.booking_id) : null } });
+      FD.flash("Message sent — we'll reply soon.", "success");
+      location.href = `/customer/messages/${conv.id}`;
+    } catch (err) {
+      FD.setLoading(btn, false);
+      FD.showFormError(form, err);
+    }
+  });
+});
+</script>
+{% endblock %}

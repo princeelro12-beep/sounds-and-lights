@@ -1,0 +1,23 @@
+{#- Conversation thread. Expects: thread_api, thread_me ('customer'|'admin'), back_url -#}
+{%- from "partials/icons.html" import icon -%}
+<div id="thread" class="card flex flex-col overflow-hidden h-[calc(100dvh-12rem)] min-h-[28rem]" data-api="{{ thread_api }}" data-me="{{ thread_me }}">
+  <div class="card-header !items-start">
+    <div class="flex items-start gap-3 min-w-0">
+      <a href="{{ back_url }}" class="btn btn-ghost btn-icon shrink-0 -ml-2" aria-label="Back to messages">{{ icon('arrow-left', 'w-4 h-4') }}</a>
+      <div class="min-w-0">
+        <h2 id="thread-subject" class="font-bold truncate">Loading…</h2>
+        <p id="thread-meta" class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1"></p>
+      </div>
+    </div>
+    {{ thread_actions | default('') }}
+  </div>
+  <div id="thread-log" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-white" aria-live="polite">
+    <div class="flex justify-center py-10"><span class="spinner text-slate-300"></span></div>
+  </div>
+  <form id="reply-form" class="border-t border-slate-200 p-3 sm:p-4 bg-slate-50/70 flex gap-2 items-end">
+    <label for="reply-content" class="sr-only">Your reply</label>
+    <textarea id="reply-content" name="content" rows="1" maxlength="5000" class="textarea !min-h-[2.75rem] !py-2.5 resize-none" placeholder="Write a reply…  (Ctrl+Enter to send)"></textarea>
+    <button type="submit" class="btn btn-primary shrink-0">{{ icon('send', 'w-4 h-4') }}<span class="hidden sm:inline">Send</span></button>
+  </form>
+</div>
+<script src="/static/js/thread.js?v={{ static_version }}" defer></script>

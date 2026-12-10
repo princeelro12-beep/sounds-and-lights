@@ -1,201 +1,162 @@
-{% extends "base.html" %}
+{% extends "admin/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Inventory{% endblock %}
+{% set categories = ['speaker','subwoofer','amplifier','mixer','microphone','monitor','lighting','moving_head','led_panel','stage','av','power','effect','accessory'] %}
+{% block header_actions %}<button type="button" class="btn btn-primary btn-sm" id="add-item">{{ icon('plus', 'w-4 h-4') }}<span class="hidden sm:inline">Add equipment</span></button>{% endblock %}
+
 {% block content %}
-<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-  <div class="flex items-center justify-between mb-8">
-    <div>
-      <h1 class="text-2xl font-bold">Equipment Inventory</h1>
-      <p class="text-slate-600">Add, edit, and manage rental gear and add-ons.</p>
+<div class="card">
+  <div class="p-3 sm:p-4 border-b border-slate-100 grid grid-cols-2 md:grid-cols-[1fr_auto_auto_auto] gap-2">
+    <div class="col-span-2 md:col-span-1 relative">
+      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">{{ icon('search', 'w-4 h-4') }}</span>
+      <input type="search" id="q" class="input !pl-9" placeholder="Search name, brand, model…" aria-label="Search equipment">
     </div>
-    <a href="#" onclick="openEquipmentModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium text-sm flex items-center gap-2">&#10013; Add equipment</a>
+    <select id="f-category" class="select md:w-44" aria-label="Category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c }}">{{ c | category_label }}</option>{% endfor %}</select>
+    <select id="f-type" class="select md:w-40" aria-label="Type"><option value="">All types</option><option value="gear">Package gear</option><option value="addon">Add-ons</option></select>
+    <select id="f-status" class="select md:w-36" aria-label="Status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="">All</option></select>
   </div>
-
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="p-4 border-b border-slate-200 flex gap-2">
-      <input id="inv-filter" type="text" placeholder="Search equipment…" class="border border-slate-300 rounded-md px-3 py-2 w-64 focus:ring-2 focus:ring-amber-500 outline-none">
-      <select id="inv-category" class="border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-        <option value="">All categories</option>
-        <option value="speaker">Speakers</option><option value="subwoofer">Subwoofers</option>
-        <option value="mixer">Mixers</option><option value="amplifier">Amplifiers</option>
-        <option value="microphone">Microphones</option><option value="monitor">Monitors</option>
-        <option value="moving_head">Moving heads</option><option value="lighting">Lighting</option>
-        <option value="stage">Stage & truss</option><option value="av">AV & video</option>
-        <option value="power">Power</option><option value="effect">Effects</option>
-        <option value="accessory">Accessories</option>
-      </select>
-      <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
-        <input type="checkbox" id="inv-addons-only"> Add-ons only
-      </label>
-    </div>
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
-          <tr>
-            <th class="px-4 py-3 font-medium">Name</th>
-            <th class="px-4 py-3 font-medium">Category</th>
-            <th class="px-4 py-3 font-medium">Stock</th>
-            <th class="px-4 py-3 font-medium text-right">Price/unit</th>
-            <th class="px-4 py-3 font-medium text-right">Add-on price</th>
-            <th class="px-4 py-3 font-medium text-right">Active</th>
-            <th class="px-4 py-3 font-medium text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="inv-table" class="divide-y divide-slate-100"></tbody>
-      </table>
-    </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Item</th><th class="hidden md:table-cell">Category</th><th class="num">Stock</th><th class="num hidden sm:table-cell">Price</th><th>Status</th><th class="num">Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
   </div>
-</section>
-
-<div id="equipment-modal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-  <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeEquipmentModal()"></div>
-  <div class="fixed inset-0 z-50 overflow-y-auto">
-    <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-      <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
-        <div class="bg-white px-4 pb-4 pt-5 sm:p-6">
-          <h3 class="text-lg font-medium text-slate-900" id="modal-title">Add equipment</h3>
-          <form id="equipment-form" class="mt-4 space-y-4">
-            <input type="hidden" id="edit-id">
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Name</label>
-                <input type="text" id="e-name" required class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Slug</label>
-                <input type="text" id="e-slug" required class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-slate-700">Category</label>
-              <select id="e-category" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-                <option value="speaker">Speaker</option><option value="subwoofer">Subwoofer</option>
-                <option value="mixer">Mixer</option><option value="amplifier">Amplifier</option>
-                <option value="microphone">Microphone</option><option value="monitor">Monitor</option>
-                <option value="moving_head">Moving head</option><option value="lighting">Lighting</option>
-                <option value="led_panel">LED panel</option><option value="stage">Stage</option>
-                <option value="av">AV</option><option value="power">Power</option>
-                <option value="effect">Effect</option><option value="accessory">Accessory</option>
-              </select>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Stock quantity</label>
-                <input type="number" id="e-stock" value="1" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Unit price</label>
-                <input type="number" id="e-price" step="0.01" value="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Add-on price</label>
-                <input type="number" id="e-addon-price" step="0.01" value="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-              <div class="flex items-end">
-                <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
-                  <input type="checkbox" id="e-is-addon"> Is add-on
-                </label>
-              </div>
-            </div>
-            <div class="flex justify-end gap-2">
-              <button type="button" onclick="closeEquipmentModal()" class="text-slate-600 hover:text-slate-900 px-3 py-2 rounded text-sm">Cancel</button>
-              <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded text-sm font-medium">Save</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div id="empty" class="empty" hidden><div class="empty-icon">{{ icon('boxes') }}</div><h3>No equipment matches</h3><p class="text-sm">Adjust the filters or add a new item.</p></div>
+  <p id="count" class="px-4 py-3 border-t border-slate-100 text-sm text-slate-500"></p>
 </div>
 
+<div id="item-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="item-title" hidden>
+  <div class="modal-backdrop" data-modal-close></div>
+  <form id="item-form" class="modal-panel modal-lg" novalidate>
+    <div class="modal-head"><h2 id="item-title" class="text-lg font-bold">Add equipment</h2><button type="button" class="btn btn-ghost btn-icon" data-modal-close aria-label="Close">{{ icon('x') }}</button></div>
+    <div class="modal-body grid sm:grid-cols-2 gap-4">
+      <div data-form-error class="alert alert-danger sm:col-span-2" hidden></div>
+      <div class="sm:col-span-2"><label class="label" for="i-name">Name</label><input id="i-name" name="name" class="input" required maxlength="160" placeholder="e.g. QSC K12.2 Powered Speaker"></div>
+      <div><label class="label" for="i-category">Category</label><select id="i-category" name="category" class="select">{% for c in categories %}<option value="{{ c }}">{{ c | category_label }}</option>{% endfor %}</select></div>
+      <div><label class="label" for="i-stock">Units in stock</label><input id="i-stock" name="stock_quantity" type="number" min="0" class="input" value="1" required><p class="hint">How many identical units you own.</p></div>
+      <div><label class="label" for="i-brand">Brand <span class="opt">(optional)</span></label><input id="i-brand" name="brand" class="input" maxlength="120"></div>
+      <div><label class="label" for="i-model">Model <span class="opt">(optional)</span></label><input id="i-model" name="model_name" class="input" maxlength="120"></div>
+      <div class="sm:col-span-2"><label class="label" for="i-desc">Description <span class="opt">(optional)</span></label><textarea id="i-desc" name="description" class="textarea !min-h-[4rem]" rows="2"></textarea></div>
+      <label class="sm:col-span-2 flex items-start gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer">
+        <input type="checkbox" name="is_addon" class="checkbox mt-0.5">
+        <span><span class="font-semibold text-sm">Customers can rent this as an add-on</span><span class="block text-xs text-slate-500">Shows up in the "extras" step of the booking form.</span></span>
+      </label>
+      <div data-addon-only><label class="label" for="i-addon">Add-on price (per unit)</label><input id="i-addon" name="addon_price" type="number" step="0.01" min="0" class="input" value="0"></div>
+      <div><label class="label" for="i-value">Replacement value <span class="opt">(internal)</span></label><input id="i-value" name="unit_price" type="number" step="0.01" min="0" class="input" value="0"></div>
+      <div><label class="label" for="i-tech-h">Technician hours <span class="opt">(per unit)</span></label><input id="i-tech-h" name="technician_hours" type="number" step="0.25" min="0" class="input" value="0"></div>
+      <div><label class="label" for="i-tech-r">Technician rate <span class="opt">(per hour)</span></label><input id="i-tech-r" name="technician_rate" type="number" step="0.01" min="0" class="input" value="0"></div>
+      <label class="sm:col-span-2 flex items-center gap-3 text-sm"><input type="checkbox" name="is_active" class="checkbox" checked> Active (available for bookings)</label>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-modal-close>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
 <script>
-let inventory = [];
-async function loadInventory() {
-  const params = new URLSearchParams({
-    category: document.getElementById("inv-category").value || undefined,
-    addons_only: document.getElementById("inv-addons-only").checked ? "true" : undefined,
-    active_only: "true",
-  });
-  inventory = await window.apiFetch("/api/admin/inventory?" + params.toString());
-  renderInventory();
-}
-function renderInventory() {
-  const q = document.getElementById("inv-filter").value.toLowerCase();
-  const cat = document.getElementById("inv-category").value;
-  const rows = inventory.filter(i =>
-    (cat === "" || i.category === cat) &&
-    i.name.toLowerCase().includes(q)
-  );
-  const tbody = document.getElementById("inv-table");
-  tbody.innerHTML = rows.map(i => `
-    <tr class="hover:bg-slate-50">
-      <td class="px-4 py-3"><div class="font-medium text-slate-900">${escapeHtml(i.name)}</div><div class="text-xs text-slate-500">${escapeHtml(i.brand || "")} ${escapeHtml(i.model_name || "")}</div></td>
-      <td class="px-4 py-3"><span class="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">${i.category}</span></td>
-      <td class="px-4 py-3 font-medium text-slate-900">${i.stock_quantity}</td>
-      <td class="px-4 py-3 text-right text-slate-600">${window.formatMoney(i.unit_price)}</td>
-      <td class="px-4 py-3 text-right text-slate-600">${window.formatMoney(i.addon_price)}${i.is_addon ? "" : " —"}</td>
-      <td class="px-4 py-3 text-right"><span class="badge ${i.is_active ? "badge--confirmed" : "badge--rejected"}">${i.is_active ? "Active" : "Inactive"}</span></td>
-      <td class="px-4 py-3 text-right">
-        <button onclick="editEquipment(${i.id})" class="text-slate-600 hover:text-amber-600 text-sm">Edit</button>
-        <button onclick="toggleEquipment(${i.id}, ${!i.is_active})" class="text-slate-600 hover:text-slate-900 text-sm ml-2">${i.is_active ? "Archive" : "Restore"}</button>
-      </td>
-    </tr>
-  `).join("");
-}
-document.getElementById("inv-filter").addEventListener("input", renderInventory);
-document.getElementById("inv-category").addEventListener("change", loadInventory);
-document.getElementById("inv-addons-only").addEventListener("change", loadInventory);
+document.addEventListener("DOMContentLoaded", () => {
+  const CAT = { dj: "DJ", av: "AV", led_panel: "LED panel", moving_head: "Moving head" };
+  const catLabel = (c) => CAT[c] || FD.titleCase(c);
+  const rows = document.getElementById("rows");
+  const form = document.getElementById("item-form");
+  const filters = { q: document.getElementById("q"), cat: document.getElementById("f-category"), type: document.getElementById("f-type"), status: document.getElementById("f-status") };
+  let items = [];
+  let editing = null;
 
-function openEquipmentModal(id = null) {
-  document.getElementById("edit-id").value = id || "";
-  document.getElementById("modal-title").textContent = id ? "Edit equipment" : "Add equipment";
-  document.getElementById("equipment-form").reset();
-  document.getElementById("e-is-addon").checked = false;
-  if (id) {
-    const item = inventory.find(i => i.id === id);
-    document.getElementById("e-name").value = item.name;
-    document.getElementById("e-slug").value = item.slug;
-    document.getElementById("e-category").value = item.category;
-    document.getElementById("e-stock").value = item.stock_quantity;
-    document.getElementById("e-price").value = item.unit_price;
-    document.getElementById("e-addon-price").value = item.addon_price;
-    document.getElementById("e-is-addon").checked = item.is_addon;
+  async function load() {
+    rows.innerHTML = Array.from({ length: 6 }, () => `<tr>${"<td><div class='skeleton h-4 w-24'></div></td>".repeat(6)}</tr>`).join("");
+    try { items = await FD.api("/api/admin/inventory"); render(); }
+    catch (err) { rows.innerHTML = `<tr><td colspan="6"><div class="alert alert-danger">${FD.icon("alert")}<div>${FD.escapeHtml(err.message)}</div></div></td></tr>`; }
   }
-  document.getElementById("equipment-modal").classList.remove("hidden");
-}
-function closeEquipmentModal() {
-  document.getElementById("equipment-modal").classList.add("hidden");
-}
-async function editEquipment(id) { openEquipmentModal(id); }
-async function toggleEquipment(id, active) {
-  try {
-    await window.apiFetch(`/api/admin/inventory/${id}`, { method: "PATCH", body: { is_active: active } });
-    loadInventory();
-  } catch (e) { alert("Failed: " + e.message); }
-}
-document.getElementById("equipment-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const id = document.getElementById("edit-id").value;
-  const body = {
-    name: document.getElementById("e-name").value,
-    slug: document.getElementById("e-slug").value,
-    category: document.getElementById("e-category").value,
-    stock_quantity: Number(document.getElementById("e-stock").value),
-    unit_price: Number(document.getElementById("e-price").value),
-    addon_price: Number(document.getElementById("e-addon-price").value),
-    is_addon: document.getElementById("e-is-addon").checked,
-  };
-  try {
-    if (id) {
-      await window.apiFetch(`/api/admin/inventory/${id}`, { method: "PATCH", body });
-    } else {
-      await window.apiFetch("/api/admin/inventory", { method: "POST", body });
-    }
-    closeEquipmentModal();
-    loadInventory();
-  } catch (e) { alert("Failed: " + e.message); }
-});
 
-loadInventory();
+  function render() {
+    const q = filters.q.value.trim().toLowerCase();
+    const list = items.filter(i =>
+      (!q || `${i.name} ${i.brand || ""} ${i.model_name || ""}`.toLowerCase().includes(q)) &&
+      (!filters.cat.value || i.category === filters.cat.value) &&
+      (!filters.type.value || (filters.type.value === "addon") === i.is_addon) &&
+      (!filters.status.value || (filters.status.value === "active") === i.is_active));
+    document.getElementById("empty").hidden = list.length > 0;
+    document.getElementById("count").textContent = `${list.length} of ${items.length} items`;
+    rows.innerHTML = list.map(i => `
+      <tr class="${i.is_active ? "" : "opacity-60"}">
+        <td><p class="font-semibold">${FD.escapeHtml(i.name)}</p><p class="text-xs text-slate-500">${FD.escapeHtml([i.brand, i.model_name].filter(Boolean).join(" · ") || "—")}</p></td>
+        <td class="hidden md:table-cell text-slate-600">${catLabel(i.category)}</td>
+        <td class="num font-semibold">${i.stock_quantity}</td>
+        <td class="num hidden sm:table-cell">${i.is_addon ? `${FD.money(i.addon_price)}<p class="text-xs text-slate-500">add-on</p>` : `<span class="text-slate-400">in packages</span>`}</td>
+        <td><span class="badge ${i.is_active ? "badge--confirmed" : "badge--cancelled"}">${i.is_active ? "Active" : "Inactive"}</span></td>
+        <td class="num"><div class="flex justify-end gap-1">
+          <button class="btn btn-ghost btn-sm" data-edit="${i.id}" aria-label="Edit ${FD.escapeHtml(i.name)}">Edit</button>
+          <button class="btn btn-ghost btn-sm" data-toggle-item="${i.id}">${i.is_active ? "Deactivate" : "Activate"}</button>
+          <button class="btn btn-ghost btn-sm text-red-600" data-delete="${i.id}" aria-label="Delete ${FD.escapeHtml(i.name)}">Delete</button>
+        </div></td>
+      </tr>`).join("");
+  }
+
+  function syncAddon() { form.querySelector("[data-addon-only]").hidden = !form.elements.is_addon.checked; }
+
+  function open(item) {
+    editing = item || null;
+    form.reset();
+    FD.clearErrors(form);
+    document.getElementById("item-title").textContent = item ? `Edit ${item.name}` : "Add equipment";
+    if (item) {
+      ["name", "category", "stock_quantity", "brand", "model_name", "description", "addon_price", "unit_price", "technician_hours", "technician_rate"]
+        .forEach(k => form.elements[k].value = item[k] ?? "");
+      form.elements.is_addon.checked = item.is_addon;
+      form.elements.is_active.checked = item.is_active;
+    }
+    syncAddon();
+    FD.openModal("item-modal");
+  }
+
+  form.elements.is_addon.addEventListener("change", syncAddon);
+  document.getElementById("add-item").addEventListener("click", () => open(null));
+  Object.values(filters).forEach(el => el.addEventListener("input", render));
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = FD.formData(form);
+    FD.clearErrors(form);
+    if (!d.name) return FD.fieldError(form, "name", "Give the item a name");
+    const body = {
+      name: d.name, category: d.category, stock_quantity: Number(d.stock_quantity || 0),
+      brand: d.brand || null, model_name: d.model_name || null, description: d.description || null,
+      is_addon: form.elements.is_addon.checked, addon_price: Number(d.addon_price || 0), unit_price: Number(d.unit_price || 0),
+      technician_hours: Number(d.technician_hours || 0), technician_rate: Number(d.technician_rate || 0), is_active: form.elements.is_active.checked,
+    };
+    const btn = form.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Saving…");
+    try {
+      if (editing) await FD.api(`/api/admin/inventory/${editing.id}`, { method: "PATCH", body });
+      else await FD.api("/api/admin/inventory", { method: "POST", body });
+      FD.closeModal("item-modal");
+      FD.toast(editing ? "Equipment updated." : "Equipment added.", "success");
+      load();
+    } catch (err) { FD.showFormError(form, err); }
+    finally { FD.setLoading(btn, false); }
+  });
+
+  rows.addEventListener("click", async (e) => {
+    const get = (attr) => { const el = e.target.closest(`[${attr}]`); return el ? items.find(i => i.id === Number(el.getAttribute(attr))) : null; };
+    const edit = get("data-edit"), toggle = get("data-toggle-item"), del = get("data-delete");
+    if (edit) open(edit);
+    if (toggle) {
+      try {
+        await FD.api(`/api/admin/inventory/${toggle.id}`, { method: "PATCH", body: { is_active: !toggle.is_active } });
+        FD.toast(toggle.is_active ? "Item deactivated — it can't be booked." : "Item activated.", "success");
+        load();
+      } catch (err) { FD.toast(err.message, "error"); }
+    }
+    if (del) {
+      const ok = await FD.confirmDialog({ title: `Delete ${del.name}?`, message: "If this item is part of a package or any booking it will be deactivated instead, so history stays intact.", confirmText: "Delete", danger: true });
+      if (!ok) return;
+      try { const r = await FD.api(`/api/admin/inventory/${del.id}`, { method: "DELETE" }); FD.toast(r.message, r.deleted ? "success" : "info", 6000); load(); }
+      catch (err) { FD.toast(err.message, "error"); }
+    }
+  });
+
+  load();
+});
 </script>
 {% endblock %}

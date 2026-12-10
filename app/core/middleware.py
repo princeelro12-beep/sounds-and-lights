@@ -1,4 +1,4 @@
-"""HTTP middleware: access logging and URL path normalization."""
+"""HTTP middleware: access logging, URL normalisation and security headers."""
 
 from __future__ import annotations
 
@@ -33,7 +33,24 @@ async def access_logging(request: Request, call_next):
 
 
 async def normalize_path(request: Request, call_next):
+    """Redirect ``/page/`` to ``/page`` for HTML routes (API and static are left alone)."""
     path = request.url.path
-    if not path.startswith("/static") and len(path) > 1 and path.endswith("/"):
-        return RedirectResponse(url=path.rstrip("/"), status_code=307)
+    if (
+        request.method in ("GET", "HEAD")
+        and len(path) > 1
+        and path.endswith("/")
+        and not path.startswith(("/static", "/api/"))
+    ):
+        target = path.rstrip("/") or "/"
+        if request.url.query:
+            target += "?" + request.url.query
+        return RedirectResponse(url=target, status_code=307)
     return await call_next(request)
+
+
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response

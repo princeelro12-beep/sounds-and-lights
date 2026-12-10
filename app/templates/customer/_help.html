@@ -1,0 +1,13 @@
+{%- from "partials/icons.html" import icon -%}
+<section class="card p-5 grid sm:grid-cols-[auto_1fr_auto] gap-4 items-center" aria-label="Help">
+  <span class="icon-tile">{{ icon('help') }}</span>
+  <div>
+    <p class="font-semibold">Need a hand?</p>
+    <p class="text-sm text-slate-500">{{ settings.business_hours }}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="tel:{{ settings.contact_phone | replace(' ', '') }}" class="btn btn-outline btn-sm">{{ icon('phone', 'w-4 h-4') }} Call us</a>
+    <a href="/chat" class="btn btn-outline btn-sm">{{ icon('bot', 'w-4 h-4') }} Assistant</a>
+    <a href="/customer/messages" class="btn btn-dark btn-sm">{{ icon('message', 'w-4 h-4') }} Message</a>
+  </div>
+</section>

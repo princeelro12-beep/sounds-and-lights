@@ -2,7 +2,7 @@
 
 The application uses a fully synchronous data layer: SQLAlchemy sessions are
 handed to FastAPI route handlers which run in the threadpool.  This keeps a
-single source of truth for transaction semantics across SQLite and PostgreSQL.
+single source of truth for transaction semantics across SQLite, MySQL, and PostgreSQL.
 """
 
 from __future__ import annotations
@@ -58,10 +58,12 @@ def _prepare_sqlite_path(url: str) -> None:
 
 
 def _create_engine() -> Engine:
+    url = settings.database_url
+    
     if settings.is_sqlite:
-        _prepare_sqlite_path(settings.database_url)
+        _prepare_sqlite_path(url)
         engine = create_engine(
-            settings.database_url,
+            url,
             echo=settings.db_echo,
             future=True,
             connect_args={
@@ -81,8 +83,26 @@ def _create_engine() -> Engine:
 
         return engine
 
+    if settings.is_mysql:
+        # MySQL/MariaDB connection with connection pooling
+        engine = create_engine(
+            url,
+            echo=settings.db_echo,
+            future=True,
+            pool_pre_ping=True,
+            pool_recycle=3600,  # Recycle connections after 1 hour
+            pool_size=10,
+            max_overflow=20,
+            connect_args={
+                "charset": "utf8mb4",
+                "autocommit": False,
+            },
+        )
+        return engine
+
+    # PostgreSQL and others
     return create_engine(
-        settings.database_url,
+        url,
         echo=settings.db_echo,
         future=True,
         pool_pre_ping=True,
@@ -119,12 +139,12 @@ def session_scope() -> Iterator[Session]:
 def lock_equipment(session: Session, equipment_ids: list[int]) -> None:
     """Serialise concurrent bookings that compete for the same equipment.
 
-    On PostgreSQL we take row-level locks in ascending id order, which gives a
+    On PostgreSQL and MySQL we take row-level locks in ascending id order, which gives a
     consistent lock ordering and therefore avoids deadlocks between competing
     transactions.  On SQLite the write lock is already held by the enclosing
     ``BEGIN IMMEDIATE`` transaction, so nothing extra is required.
     """
-    if not equipment_ids or not settings.is_postgres:
+    if not equipment_ids or (not settings.is_postgres and not settings.is_mysql):
         return
     ordered = sorted(set(equipment_ids))
     statement = text("SELECT id FROM equipment WHERE id IN :ids ORDER BY id FOR UPDATE").bindparams(

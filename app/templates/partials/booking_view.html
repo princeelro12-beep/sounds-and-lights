@@ -1,0 +1,159 @@
+{#- Booking details shared by the public status page and the customer portal.
+    Expects: booking, cancel_blocked, cancel_url, is_upcoming; optional: manage_link, message_url -#}
+{%- from "partials/icons.html" import icon -%}
+{%- from "partials/ui.html" import status_badge, payment_badge -%}
+{%- set b = booking -%}
+{%- set st = b.status | enum -%}
+{%- set bad = st in ('cancelled', 'rejected') -%}
+
+<div class="grid lg:grid-cols-12 gap-6 items-start">
+  <div class="lg:col-span-8 space-y-6">
+
+    <!-- progress -->
+    <div class="card card-pad">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h2 class="font-bold text-lg">Booking progress</h2>
+        {{ status_badge(st) }}
+      </div>
+      {% if bad %}
+      <div class="alert {{ 'alert-danger' if st == 'rejected' else 'alert-warning' }}">{{ icon('x-circle') }}
+        <div>
+          <strong>This booking was {{ 'declined' if st == 'rejected' else 'cancelled' }}{% if b.cancelled_at %} on {{ b.cancelled_at | local_date(b.timezone) }}{% endif %}.</strong>
+          {% if b.cancel_reason %}<span class="block mt-0.5">Reason: {{ b.cancel_reason }}</span>{% endif %}
+          <span class="block mt-1">The equipment has been released. <a href="/book?package={{ b.package.slug if b.package else '' }}" class="link">Make a new booking</a></span>
+        </div>
+      </div>
+      {% else %}
+      {% set confirmed = st in ('confirmed', 'completed') %}
+      <ol class="timeline">
+        <li class="timeline-item is-done">
+          <span class="timeline-dot">{{ icon('check') }}</span>
+          <div><p class="font-semibold">Request received</p><p class="text-sm text-slate-500">{{ b.created_at | local_datetime(b.timezone) }}</p></div>
+        </li>
+        <li class="timeline-item {{ 'is-done' if confirmed else 'is-current' }}">
+          <span class="timeline-dot">{{ icon('check' if confirmed else 'clock') }}</span>
+          <div>
+            <p class="font-semibold">{{ 'Confirmed' if confirmed else 'Waiting for confirmation' }}</p>
+            <p class="text-sm text-slate-500">
+              {% if confirmed and b.confirmed_at %}{{ b.confirmed_at | local_datetime(b.timezone) }}
+              {% elif b.hold_expires_at %}Your equipment is held until {{ b.hold_expires_at | local_datetime(b.timezone) }}. We usually confirm much sooner.
+              {% else %}We'll review your request shortly.{% endif %}
+            </p>
+          </div>
+        </li>
+        <li class="timeline-item {{ 'is-done' if st == 'completed' else ('is-current' if confirmed else '') }}">
+          <span class="timeline-dot">{{ icon('speaker') }}</span>
+          <div><p class="font-semibold">Event day</p><p class="text-sm text-slate-500">{{ b.event_date | date_long }} · our crew arrives around {{ b.hold_start_at | local_time(b.timezone) }} to set up</p></div>
+        </li>
+        <li class="timeline-item {{ 'is-done' if st == 'completed' else '' }}">
+          <span class="timeline-dot">{{ icon('star') }}</span>
+          <div><p class="font-semibold">Completed</p><p class="text-sm text-slate-500">{% if b.completed_at %}{{ b.completed_at | local_datetime(b.timezone) }}{% else %}Gear packed up after your event{% endif %}</p></div>
+        </li>
+      </ol>
+      {% endif %}
+    </div>
+
+    <!-- event -->
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Event details</h2></div>
+      <dl class="p-5 grid sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+        <div class="flex gap-3">{{ icon('calendar', 'w-5 h-5 text-slate-400 shrink-0') }}<div><dt class="text-slate-500">Date</dt><dd class="font-semibold">{{ b.event_date | date_long }}</dd></div></div>
+        <div class="flex gap-3">{{ icon('clock', 'w-5 h-5 text-slate-400 shrink-0') }}<div><dt class="text-slate-500">Time</dt><dd class="font-semibold">{{ b.start_time | time12 }} – {{ b.end_time | time12 }}</dd></div></div>
+        <div class="flex gap-3">{{ icon('users', 'w-5 h-5 text-slate-400 shrink-0') }}<div><dt class="text-slate-500">Guests</dt><dd class="font-semibold">{{ b.guest_count or '—' }}</dd></div></div>
+        <div class="flex gap-3">{{ icon('sparkles', 'w-5 h-5 text-slate-400 shrink-0') }}<div><dt class="text-slate-500">Event type</dt><dd class="font-semibold capitalize">{{ b.event_type | enum | replace('_', ' ') }}</dd></div></div>
+        <div class="flex gap-3 sm:col-span-2">{{ icon('map-pin', 'w-5 h-5 text-slate-400 shrink-0') }}<div><dt class="text-slate-500">Venue</dt><dd class="font-semibold">{{ b.venue_name or '—' }}{% if b.venue_address %}<span class="block font-normal text-slate-600">{{ b.venue_address }}</span>{% endif %}</dd></div></div>
+        <div class="flex gap-3 sm:col-span-2">{{ icon('user', 'w-5 h-5 text-slate-400 shrink-0') }}<div><dt class="text-slate-500">Contact</dt><dd class="font-semibold">{{ b.customer_name }} <span class="font-normal text-slate-600">· {{ b.customer_email }}{% if b.customer_phone %} · {{ b.customer_phone }}{% endif %}</span></dd></div></div>
+        {% if b.customer_notes %}<div class="sm:col-span-2 rounded-xl bg-slate-50 p-3"><dt class="text-slate-500 text-xs font-semibold uppercase tracking-wide">Your notes</dt><dd class="mt-1 whitespace-pre-line">{{ b.customer_notes }}</dd></div>{% endif %}
+      </dl>
+    </div>
+
+    <!-- equipment -->
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">What you're getting</h2><span class="text-sm text-slate-500">{{ b.package_name }}</span></div>
+      <ul class="p-5 grid sm:grid-cols-2 gap-2 text-sm">
+        {% if b.package %}{% for item in b.package.items %}
+        <li class="flex gap-2">{{ icon('check', 'w-4 h-4 text-brand-600 mt-0.5 shrink-0') }}<span>{{ item.quantity }}× {{ item.equipment.name }}</span></li>
+        {% endfor %}{% endif %}
+        {% for a in b.add_ons %}
+        <li class="flex gap-2">{{ icon('plus', 'w-4 h-4 text-violet-600 mt-0.5 shrink-0') }}<span>{{ a.quantity }}× {{ a.equipment_name }} <span class="text-slate-500">(extra)</span></span></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+    <div class="card card-pad">
+      <div class="flex items-center justify-between gap-3 mb-3"><h2 class="card-title">Payment</h2>{{ payment_badge(b.payment_status) }}</div>
+      <div class="price-line"><span>{{ b.package_name }}</span><span>{{ b.package_price | money }}</span></div>
+      {% if b.extras_total > 0 %}<div class="price-line"><span>Extras</span><span>{{ b.extras_total | money }}</span></div>{% endif %}
+      {% if b.delivery_fee > 0 %}<div class="price-line"><span>Delivery</span><span>{{ b.delivery_fee | money }}</span></div>{% endif %}
+      {% if b.discount > 0 %}<div class="price-line !text-emerald-700"><span>Discount{% if b.promo_code %} ({{ b.promo_code }}){% endif %}</span><span>−{{ b.discount | money }}</span></div>{% endif %}
+      <div class="price-line"><span>Tax</span><span>{{ b.tax_amount | money }}</span></div>
+      <div class="price-total"><span>Total</span><span class="tabular">{{ b.total | money }}</span></div>
+      {% if not bad %}
+      <dl class="mt-4 rounded-xl bg-slate-50 p-3 text-sm">
+        <div class="kv !py-1.5"><dt>Deposit to confirm</dt><dd>{{ b.deposit_amount | money }}</dd></div>
+        <div class="kv !py-1.5"><dt>Paid so far</dt><dd>{{ b.amount_paid | money }}</dd></div>
+        <div class="kv !py-1.5"><dt>Balance due</dt><dd class="text-brand-700">{{ b.balance_due | money }}</dd></div>
+      </dl>
+      {% endif %}
+    </div>
+
+    {% if not bad and st != 'completed' %}
+    <div class="card card-pad">
+      <h2 class="card-title mb-2">What happens next?</h2>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        {% if st == 'pending' %}
+          Our team will check the details and confirm your booking. To lock it in, pay the {{ b.deposit_amount | money }} deposit — we'll send payment instructions when we confirm. Questions? Call <a class="link" href="tel:{{ settings.contact_phone | replace(' ', '') }}">{{ settings.contact_phone }}</a>.
+        {% else %}
+          You're all set! Our crew will arrive before your event to set up. Any remaining balance ({{ b.balance_due | money }}) is due before the event.
+        {% endif %}
+      </p>
+    </div>
+    {% endif %}
+
+    <div class="card card-pad space-y-3 no-print">
+      <h2 class="card-title">Need to make a change?</h2>
+      {% if message_url %}
+      <a href="{{ message_url }}" class="btn btn-outline btn-block">{{ icon('message', 'w-4 h-4') }} Message our team</a>
+      {% else %}
+      <a href="mailto:{{ settings.contact_email }}?subject=Booking {{ b.reference }}" class="btn btn-outline btn-block">{{ icon('mail', 'w-4 h-4') }} Email us about this booking</a>
+      {% endif %}
+      <button type="button" onclick="window.print()" class="btn btn-ghost btn-block">{{ icon('printer', 'w-4 h-4') }} Print / save as PDF</button>
+      {% if not bad and st != 'completed' %}
+        {% if cancel_blocked %}
+        <p class="text-xs text-slate-500">{{ cancel_blocked }}</p>
+        {% else %}
+        <button type="button" id="cancel-booking" class="btn btn-danger-outline btn-block" data-url="{{ cancel_url }}">{{ icon('x-circle', 'w-4 h-4') }} Cancel booking</button>
+        {% endif %}
+      {% endif %}
+    </div>
+  </aside>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const btn = document.getElementById("cancel-booking");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const reason = await FD.confirmDialog({
+      title: "Cancel this booking?",
+      message: "Your reserved equipment will be released and this can't be undone.",
+      confirmText: "Yes, cancel booking",
+      cancelText: "Keep booking",
+      danger: true,
+      input: { label: "Reason (optional)", placeholder: "e.g. event postponed" },
+    });
+    if (reason === null) return;
+    FD.setLoading(btn, true, "Cancelling…");
+    try {
+      await FD.api(btn.dataset.url, { method: "POST", body: { cancel_reason: reason || null } });
+      FD.flash("Your booking has been cancelled.", "success");
+      location.reload();
+    } catch (err) {
+      FD.setLoading(btn, false);
+      FD.toast(err.message, "error");
+    }
+  });
+});
+</script>

@@ -1,0 +1,210 @@
+{% extends "admin/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Earnings{% endblock %}
+{% block extra_head %}
+<style>
+  /* single-series bar chart: one hue (validated #d97706 on white), thin bars, 2px gaps, 4px rounded data-end */
+  .bars { position: relative; height: 15rem; display: flex; align-items: flex-end; gap: 2px; padding-left: 3.25rem; }
+  .bars .grid-line { position: absolute; left: 3.25rem; right: 0; border-top: 1px dashed #e6e6ee; }
+  .bars .grid-label { position: absolute; left: 0; width: 3rem; text-align: right; transform: translateY(-50%); font-size: 0.7rem; color: #8a8fa0; font-variant-numeric: tabular-nums; }
+  .bar { flex: 1; min-width: 3px; height: 100%; display: flex; align-items: flex-end; cursor: pointer; position: relative; z-index: 1; }
+  .bar span { display: block; width: 100%; background: #d97706; border-radius: 4px 4px 0 0; min-height: 0; transition: background-color .12s ease; }
+  .bar.is-zero span { background: transparent; border-bottom: 2px solid #e6e6ee; border-radius: 0; }
+  .bar:hover span, .bar:focus-visible span { background: #b45309; }
+  .bar:focus-visible { outline: none; box-shadow: none; }
+  .x-labels { display: flex; gap: 2px; padding-left: 3.25rem; margin-top: 0.4rem; }
+  .x-labels span { flex: 1; min-width: 3px; font-size: 0.7rem; color: #8a8fa0; text-align: center; white-space: nowrap; overflow: visible; }
+  .share { height: 0.5rem; border-radius: 999px; background: #f1f1f5; overflow: hidden; }
+  .share span { display: block; height: 100%; background: #d97706; border-radius: 999px; }
+  #tip { position: fixed; z-index: 70; pointer-events: none; background: #0b0b12; color: #fff; border-radius: 10px; padding: 0.5rem 0.7rem; font-size: 0.8rem; box-shadow: 0 12px 30px -12px rgba(0,0,0,.5); }
+</style>
+{% endblock %}
+
+{% block content %}
+<form id="filters" class="card p-3 sm:p-4 mb-6 grid grid-cols-2 md:grid-cols-[auto_auto_auto_1fr] gap-3 items-end">
+  <div><label class="label" for="from_date">From</label><input id="from_date" name="from_date" type="date" class="input"></div>
+  <div><label class="label" for="to_date">To</label><input id="to_date" name="to_date" type="date" class="input"></div>
+  <div class="col-span-2 md:col-span-1"><label class="label" for="cat">Package type</label>
+    <select id="cat" name="package_category" class="select md:w-44"><option value="">All packages</option>{% for c in ['acoustic','wedding','concert','dj','corporate','party','festival'] %}<option value="{{ c }}">{{ c | category_label }}</option>{% endfor %}</select></div>
+  <div class="col-span-2 md:col-span-1 flex flex-wrap gap-2 md:justify-end" role="group" aria-label="Quick ranges">
+    <button type="button" class="chip" data-range="30">Last 30 days</button>
+    <button type="button" class="chip" data-range="90">Last 90 days</button>
+    <button type="button" class="chip" data-range="ytd">This year</button>
+  </div>
+</form>
+
+<p class="text-sm text-slate-500 mb-4">Revenue counts confirmed and completed bookings by <strong>event date</strong>. Cancelled and declined bookings are excluded.</p>
+
+<div id="kpis" class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6"></div>
+
+<section class="card mb-6" aria-labelledby="trend-title">
+  <div class="card-header flex-wrap">
+    <h2 id="trend-title" class="card-title">Revenue over time</h2>
+    <div class="flex gap-1 rounded-full bg-slate-100 p-1" role="tablist" aria-label="Group by">
+      <button type="button" class="chip !border-0 !py-1" data-group="day">Daily</button>
+      <button type="button" class="chip !border-0 !py-1" data-group="week">Weekly</button>
+      <button type="button" class="chip !border-0 !py-1" data-group="month">Monthly</button>
+    </div>
+  </div>
+  <div class="p-5">
+    <div id="chart" class="bars" role="img" aria-label="Revenue bar chart"></div>
+    <div id="x-labels" class="x-labels" aria-hidden="true"></div>
+    <details class="mt-4 text-sm">
+      <summary class="cursor-pointer text-slate-600 font-medium">View as table</summary>
+      <div class="table-wrap mt-2 max-h-72 overflow-y-auto"><table class="table"><thead><tr><th>Period</th><th class="num">Bookings</th><th class="num">Revenue</th></tr></thead><tbody id="trend-table"></tbody></table></div>
+    </details>
+  </div>
+</section>
+
+<div class="grid xl:grid-cols-2 gap-6 mb-6">
+  <section class="card" aria-labelledby="pkg-title">
+    <div class="card-header"><h2 id="pkg-title" class="card-title">Revenue by package</h2></div>
+    <ul id="by-package" class="p-5 space-y-4"></ul>
+  </section>
+  <section class="card" aria-labelledby="pay-title">
+    <div class="card-header"><h2 id="pay-title" class="card-title">Payment status</h2><span class="text-xs text-slate-500">booking value, selected period</span></div>
+    <ul id="payments" class="p-5 space-y-4"></ul>
+  </section>
+</div>
+
+<section class="card" aria-labelledby="up-title">
+  <div class="card-header"><h2 id="up-title" class="card-title">Upcoming confirmed jobs</h2><span class="text-xs text-slate-500">balances to collect</span></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Booking</th><th>Event date</th><th>Payment</th><th class="num">Total</th><th class="num">Balance</th></tr></thead>
+      <tbody id="upcoming"></tbody>
+    </table>
+  </div>
+</section>
+<div id="tip" hidden></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.getElementById("filters");
+  const tip = document.getElementById("tip");
+  let data = null;
+  let group = "day";
+  const params = new URLSearchParams(location.search);
+  ["from_date", "to_date", "package_category"].forEach(k => { if (params.get(k)) form.elements[k].value = params.get(k); });
+  if (!form.elements.from_date.value) { form.elements.from_date.value = FD.todayISO(-29); form.elements.to_date.value = FD.todayISO(); }
+
+  const compact = (n) => {
+    const v = Number(n || 0);
+    if (Math.abs(v) >= 1e6) return FD.config.symbol + (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (Math.abs(v) >= 1e3) return FD.config.symbol + (v / 1e3).toFixed(1).replace(/\.0$/, "") + "k";
+    return FD.config.symbol + Math.round(v);
+  };
+
+  async function load() {
+    const q = new URLSearchParams();
+    ["from_date", "to_date", "package_category"].forEach(k => { if (form.elements[k].value) q.set(k, form.elements[k].value); });
+    history.replaceState(null, "", `?${q}`);
+    document.getElementById("kpis").innerHTML = Array.from({ length: 4 }, () => `<div class="card stat"><div class="skeleton h-3 w-24"></div><div class="skeleton h-7 w-32 mt-3"></div></div>`).join("");
+    try {
+      data = await FD.api(`/api/admin/earnings?${q}`);
+      // pick a sensible default grouping for the range
+      const days = data.revenue_by_day.length;
+      group = days > 120 ? "month" : days > 45 ? "week" : "day";
+      render();
+    } catch (err) {
+      document.getElementById("kpis").innerHTML = `<div class="alert alert-danger col-span-full">${FD.icon("alert")}<div>${FD.escapeHtml(err.message)}</div></div>`;
+    }
+  }
+
+  function render() {
+    const s = data.summary;
+    document.getElementById("kpis").innerHTML = [
+      ["Revenue in period", FD.money(s.revenue_this_period), `${s.confirmed_bookings + s.completed_bookings} confirmed/completed jobs`],
+      ["Collected", FD.money(s.collected), "deposits & payments recorded"],
+      ["Outstanding", FD.money(s.pending_payments), s.overdue_payments > 0 ? `${FD.money(s.overdue_payments)} overdue` : "nothing overdue"],
+      ["Average booking", FD.money(s.average_booking_value), "per confirmed job"],
+    ].map(([l, v, sub]) => `<div class="card stat"><p class="stat-label">${l}</p><p class="stat-value">${v}</p><p class="stat-sub">${sub}</p></div>`).join("");
+    renderTrend();
+    renderShares("by-package", data.revenue_by_package.map(p => ({ label: FD.escapeHtml(p.package_name), sub: `${p.bookings_count} booking${p.bookings_count === 1 ? "" : "s"}`, value: p.total_revenue })),
+      "No confirmed revenue in this period.");
+    const pb = data.payment_breakdown;
+    renderShares("payments", [
+      { label: FD.paymentBadge("paid"), sub: `${pb.paid_count} bookings`, value: pb.paid },
+      { label: FD.paymentBadge("deposit_paid"), sub: `${pb.deposit_paid_count} bookings`, value: pb.deposit_paid },
+      { label: FD.paymentBadge("unpaid"), sub: `${pb.unpaid_count} bookings`, value: pb.unpaid },
+      { label: FD.paymentBadge("overdue"), sub: `${pb.overdue_count} bookings`, value: pb.overdue },
+    ], "No bookings in this period.");
+    document.getElementById("upcoming").innerHTML = data.upcoming_revenue.map(u => `
+      <tr class="is-clickable" onclick="location.href='/admin/bookings/${u.booking_id}'">
+        <td><p class="font-semibold">${FD.escapeHtml(u.customer_name)}</p><p class="text-xs text-slate-500"><span class="font-mono">${FD.escapeHtml(u.reference)}</span> · ${FD.escapeHtml(u.package_name)}</p></td>
+        <td class="whitespace-nowrap">${FD.fmtDate(u.event_date)}</td>
+        <td>${FD.paymentBadge(u.payment_status)}</td>
+        <td class="num">${FD.money(u.total)}</td>
+        <td class="num font-semibold ${u.balance_due > 0 ? "text-amber-700" : ""}">${FD.money(u.balance_due)}</td>
+      </tr>`).join("") || `<tr><td colspan="5" class="text-center text-slate-500 py-6">No upcoming confirmed jobs.</td></tr>`;
+  }
+
+  function series() {
+    if (group === "week") return data.revenue_by_week.map(r => ({ ...r, label: FD.fmtDate(r.period.split(" to ")[0], { month: "short", day: "numeric" }), long: `Week of ${FD.fmtDate(r.period.split(" to ")[0], { month: "short", day: "numeric", year: "numeric" })}` }));
+    if (group === "month") return data.revenue_by_month.map(r => ({ ...r, label: FD.fmtDate(r.period + "-01", { month: "short" }), long: FD.fmtDate(r.period + "-01", { month: "long", year: "numeric" }) }));
+    return data.revenue_by_day.map(r => ({ ...r, label: FD.fmtDate(r.period, { month: "short", day: "numeric" }), long: FD.fmtDate(r.period) }));
+  }
+
+  function niceMax(v) {
+    if (v <= 0) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    const n = v / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  }
+
+  function renderTrend() {
+    FD.$$("[data-group]").forEach(b => b.setAttribute("aria-current", b.dataset.group === group ? "page" : "false"));
+    const rows = series();
+    const max = niceMax(Math.max(0, ...rows.map(r => r.revenue)));
+    const chart = document.getElementById("chart");
+    let html = [0, 0.5, 1].map(f => `<div class="grid-line" style="bottom:${f * 100}%"></div><div class="grid-label" style="bottom:calc(${f * 100}% - 0.45rem)">${compact(max * f)}</div>`).join("");
+    html += rows.map((r, i) => `<div class="bar ${r.revenue ? "" : "is-zero"}" tabindex="0" data-i="${i}" aria-label="${FD.escapeHtml(r.long)}: ${FD.money(r.revenue)}, ${r.bookings_count} bookings">
+      <span style="height:${r.revenue ? Math.max(1.5, (r.revenue / max) * 100) : 0}%"></span></div>`).join("");
+    chart.innerHTML = html;
+    const every = Math.ceil(rows.length / 8);
+    document.getElementById("x-labels").innerHTML = rows.map((r, i) => `<span>${i % every === 0 ? FD.escapeHtml(r.label) : ""}</span>`).join("");
+    document.getElementById("trend-table").innerHTML = rows.map(r => `<tr><td>${FD.escapeHtml(r.long)}</td><td class="num">${r.bookings_count}</td><td class="num">${FD.money(r.revenue)}</td></tr>`).join("");
+
+    const show = (el, x, y) => {
+      const r = rows[Number(el.dataset.i)];
+      tip.innerHTML = `<p class="font-semibold">${FD.escapeHtml(r.long)}</p><p>${FD.money(r.revenue)} · ${r.bookings_count} booking${r.bookings_count === 1 ? "" : "s"}</p>`;
+      tip.hidden = false;
+      const w = tip.offsetWidth;
+      tip.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, x - w / 2)) + "px";
+      tip.style.top = (y - tip.offsetHeight - 12) + "px";
+    };
+    FD.$$(".bar", chart).forEach(el => {
+      el.addEventListener("mousemove", e => show(el, e.clientX, el.getBoundingClientRect().top + el.offsetHeight - el.firstElementChild.offsetHeight));
+      el.addEventListener("focus", () => { const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.bottom - el.firstElementChild.offsetHeight); });
+      el.addEventListener("mouseleave", () => (tip.hidden = true));
+      el.addEventListener("blur", () => (tip.hidden = true));
+    });
+  }
+
+  function renderShares(id, items, emptyText) {
+    const total = items.reduce((s, i) => s + i.value, 0);
+    const max = Math.max(0, ...items.map(i => i.value));
+    document.getElementById(id).innerHTML = total > 0 ? items.map(i => `
+      <li>
+        <div class="flex items-center justify-between gap-3 text-sm mb-1.5">
+          <span class="flex items-center gap-2 min-w-0"><span class="font-medium truncate">${i.label}</span><span class="text-xs text-slate-400 shrink-0">${i.sub}</span></span>
+          <span class="font-semibold tabular shrink-0">${FD.money(i.value)} <span class="text-xs font-normal text-slate-400">${Math.round((i.value / total) * 100)}%</span></span>
+        </div>
+        <div class="share"><span style="width:${max ? (i.value / max) * 100 : 0}%"></span></div>
+      </li>`).join("") : `<li class="text-sm text-slate-500 text-center py-6">${emptyText}</li>`;
+  }
+
+  FD.$$("[data-group]").forEach(b => b.addEventListener("click", () => { group = b.dataset.group; renderTrend(); }));
+  FD.$$("[data-range]").forEach(b => b.addEventListener("click", () => {
+    const r = b.dataset.range;
+    form.elements.to_date.value = FD.todayISO();
+    form.elements.from_date.value = r === "ytd" ? `${new Date().getFullYear()}-01-01` : FD.todayISO(-(Number(r) - 1));
+    load();
+  }));
+  form.addEventListener("change", load);
+  load();
+});
+</script>
+{% endblock %}

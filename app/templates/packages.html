@@ -1,46 +1,56 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon, category_icon %}
+{% block title %}Packages{% endblock %}
+
 {% block content %}
-<section class="py-10">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-      <div>
-        <h1 class="text-3xl font-bold">Packages</h1>
-        <p class="text-slate-600">Curated sound and lighting bundles for every event type.</p>
-      </div>
-      <div class="flex gap-2">
-        <a href="/book" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium">Book Now</a>
-      </div>
-    </div>
+<section class="stage">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+    <p class="text-sm font-semibold text-brand-300">Rental packages</p>
+    <h1 class="text-3xl sm:text-4xl font-bold mt-1">Find the right setup for your event</h1>
+    <p class="text-white/70 mt-3 max-w-2xl">Every package includes delivery, professional setup and teardown. Add extra gear when you book.</p>
+  </div>
+</section>
 
-    <div class="flex gap-3 mb-6 overflow-x-auto pb-2 scrollbar-hide">
-      <button class="filter-chip active whitespace-nowrap px-3 py-1.5 rounded-full border border-slate-200 bg-slate-900 text-white text-sm font-medium" data-category="all">All</button>
-      {% for cat in ["acoustic","wedding","concert","dj","corporate","party","festival"] %}
-      <button class="filter-chip whitespace-nowrap px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition" data-category="{{ cat }}">{{ cat | title }}</button>
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+    <div class="scroll-x flex gap-2 -mx-4 px-4 md:mx-0 md:px-0" role="toolbar" aria-label="Filter by event type">
+      <button type="button" class="chip is-active" data-filter="all" aria-pressed="true">All <span class="count">{{ packages | length }}</span></button>
+      {% for cat in categories %}
+      <button type="button" class="chip capitalize" data-filter="{{ cat }}" aria-pressed="false">{{ category_icon(cat, 'w-4 h-4') }} {{ cat | category_label }}</button>
       {% endfor %}
     </div>
+    <p class="text-sm text-slate-500 shrink-0">Not sure? <a href="/chat" class="link">Ask our assistant</a></p>
+  </div>
 
-    <div id="package-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-      {% for p in packages %}
-      {% include "partials/package_card.html" %}
-      {% endfor %}
-    </div>
-    <p id="no-results" class="hidden text-slate-500 text-center py-10">No packages match that filter.</p>
+  <div id="package-grid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    {% for p in packages %}{% include "partials/package_card.html" %}{% endfor %}
+  </div>
+  <div id="no-results" class="card mt-6" hidden>
+    <div class="empty"><div class="empty-icon">{{ icon('search') }}</div><h3>No packages in this category yet</h3>
+      <p class="text-sm">Try another event type, or <a class="link" href="/chat">tell us what you need</a>.</p></div>
   </div>
 </section>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-document.querySelectorAll(".filter-chip").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".filter-chip").forEach(b => { b.classList.remove("bg-slate-900","text-white"); b.classList.add("bg-white","text-slate-700"); });
-    btn.classList.remove("bg-white","text-slate-700"); btn.classList.add("bg-slate-900","text-white");
-    const cat = btn.dataset.category;
-    document.querySelectorAll("[data-pkg-category]").forEach(card => {
-      card.style.display = (cat === "all" || card.dataset.pkgCategory === cat) ? "" : "none";
-    });
-    document.getElementById("no-results").classList.toggle("hidden", Array.from(document.querySelectorAll("[data-pkg-category]")).some(c => c.style.display !== "none"));
-  });
+document.addEventListener("DOMContentLoaded", () => {
+  const chips = FD.$$("[data-filter]");
+  const cards = FD.$$("[data-pkg-category]");
+  function apply(cat, push) {
+    if (!chips.some(c => c.dataset.filter === cat)) cat = "all";
+    chips.forEach(c => { const on = c.dataset.filter === cat; c.classList.toggle("is-active", on); c.setAttribute("aria-pressed", on); });
+    let shown = 0;
+    cards.forEach(card => { const show = cat === "all" || card.dataset.pkgCategory === cat; card.hidden = !show; if (show) shown++; });
+    document.getElementById("no-results").hidden = shown > 0;
+    if (push) {
+      const url = new URL(location.href);
+      cat === "all" ? url.searchParams.delete("category") : url.searchParams.set("category", cat);
+      history.replaceState(null, "", url);
+    }
+  }
+  chips.forEach(c => c.addEventListener("click", () => apply(c.dataset.filter, true)));
+  apply(new URLSearchParams(location.search).get("category") || "all", false);
 });
 </script>
 {% endblock %}

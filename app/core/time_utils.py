@@ -79,9 +79,36 @@ def to_local(dt: datetime, tz: str | None = None) -> datetime:
     return dt.astimezone(get_tz(tz))
 
 
-def format_local(dt: datetime, tz: str | None = None, pattern: str = "%a, %b %d %Y · %-I:%M %p") -> str:
-    """Human-friendly local rendering of an instant."""
-    return to_local(dt, tz).strftime(pattern)
+def format_time12(t: time | datetime | str | None) -> str:
+    """Render a time as ``6:30 PM`` (portable: no ``%-I``, which Windows rejects)."""
+    if t is None or t == "":
+        return ""
+    if isinstance(t, str):
+        try:
+            t = time.fromisoformat(t)
+        except ValueError:
+            return t
+    hour = t.hour % 12 or 12
+    suffix = "AM" if t.hour < 12 else "PM"
+    return f"{hour}:{t.minute:02d} {suffix}"
+
+
+def format_date_long(d: date | datetime | str | None) -> str:
+    """Render a date as ``Sat, Dec 20, 2026``."""
+    if d is None or d == "":
+        return ""
+    if isinstance(d, str):
+        try:
+            d = date.fromisoformat(d[:10])
+        except ValueError:
+            return d
+    return f"{d.strftime('%a, %b')} {d.day}, {d.year}"
+
+
+def format_local(dt: datetime, tz: str | None = None) -> str:
+    """Human-friendly local rendering of an instant, e.g. ``Sat, Dec 20, 2026 · 6:00 PM``."""
+    local = to_local(dt, tz)
+    return f"{format_date_long(local)} · {format_time12(local)}"
 
 
 def hours_between(start: datetime, end: datetime) -> float:

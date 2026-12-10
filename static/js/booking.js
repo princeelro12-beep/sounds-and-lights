@@ -1,364 +1,359 @@
-"use strict";
-
+/* Booking wizard: 4 validated steps, live availability + quote, guest or signed-in checkout. */
 (function () {
-  const state = {
-    selectedPackage: null,
-    packages: [],
-    addons: [],
-    eventDate: null,
-    startTime: "18:00",
-    endTime: "22:00",
-    guestCount: null,
-    venueName: "",
-    venueAddress: "",
-    customerName: "",
-    customerEmail: "",
-    customerPhone: "",
-    promoCode: "",
-    loading: false,
-  };
+  "use strict";
 
-  const els = {
-    packageOptions: document.getElementById("package-options"),
-    stepContents: document.querySelectorAll(".step-content"),
-    circles: document.querySelectorAll("[id^='step-'][id$='-circle']"),
-    labels: document.querySelectorAll("[id^='step-'][id$='-label']"),
-    addonOptions: document.getElementById("addon-options"),
-    availabilityChip: document.getElementById("availability-chip"),
-    reviewSummary: document.getElementById("review-summary"),
-    quoteBreakdown: document.getElementById("quote-breakdown"),
-    notesText: document.getElementById("notes-text"),
-    pkgPrice: document.getElementById("pkg-price"),
-    submitBtn: document.getElementById("submit-btn"),
-    errorMsg: document.getElementById("error-msg"),
-    form: document.getElementById("booking-form"),
-    eventDate: document.getElementById("event_date"),
-    startTime: document.getElementById("start_time"),
-    endTime: document.getElementById("end_time"),
-    guestCount: document.getElementById("guest_count"),
-    venueName: document.getElementById("venue_name"),
-    venueAddress: document.getElementById("venue_address"),
-    customerName: document.getElementById("customer_name"),
-    customerEmail: document.getElementById("customer_email"),
-    customerPhone: document.getElementById("customer_phone"),
-    promoCode: document.getElementById("promo_code"),
-  };
+  document.addEventListener("DOMContentLoaded", () => {
+    const { config, initial, packageInfo } = window.BOOKING;
+    const form = document.getElementById("booking-form");
+    const $ = (id) => document.getElementById(id);
+    const steps = FD.$$("[data-step]", form);
+    const indicators = FD.$$("[data-step-indicator]");
+    const TOTAL = steps.length;
 
-  // --------------------------------------------------------------- init
-  async function init() {
-    try {
-      const [pkgs, adds] = await Promise.all([
-        window.apiFetch("/api/catalog/packages"),
-        window.apiFetch("/api/catalog/addons"),
-      ]);
-      state.packages = pkgs;
-      state.addons = adds.filter((a) => a.is_addon);
-    } catch (e) {
-      showError("Could not load catalogue. Please refresh.");
-      return;
-    }
-
-    const initial = window.initialPackage || null;
-    renderPackages(initial);
-    renderAddons();
-
-    // date min = today
-    const today = new Date().toISOString().split("T")[0];
-    els.eventDate.min = today;
-
-    // wire availability check on change
-    els.eventDate.addEventListener("change", () => checkAvailability());
-    els.startTime.addEventListener("change", () => checkAvailability());
-    els.endTime.addEventListener("change", () => checkAvailability());
-
-    // live pricing summary
-    [els.eventDate, els.startTime, els.endTime, els.guestCount, els.promoCode].forEach(
-      (el) => el && el.addEventListener("input", updateQuotePreview)
-    );
-  }
-
-  // --------------------------------------------------------------- rendering
-  function renderPackages(preSelectSlug) {
-    els.packageOptions.innerHTML = "";
-    state.packages.forEach((p) => {
-      const card = document.createElement("div");
-      card.className =
-        "border rounded-xl p-4 cursor-pointer hover:ring-2 hover:ring-amber-500 hover:border-amber-500 transition flex flex-col gap-2";
-      card.dataset.slug = p.slug;
-      if (p.slug === preSelectSlug) {
-        card.classList.add("ring-2", "ring-amber-500", "border-amber-500", "bg-amber-50");
-        state.selectedPackage = p;
-      }
-      card.innerHTML = `
-        <div class="flex justify-between items-start">
-          <div>
-            <div class="font-bold text-slate-900">${escapeHtml(p.name)}</div>
-            <div class="text-xs text-slate-500">${escapeHtml(p.tagline || "")}</div>
-          </div>
-          <span class="text-xs font-bold bg-amber-100 text-amber-800 px-2 py-1 rounded">${window.formatMoney(p.base_price)}</span>
-        </div>
-        <div class="text-sm text-slate-600">${escapeHtml((p.description || "").slice(0, 160))}</div>
-        <div class="text-xs text-slate-500 mt-1">${p.min_guests}-${p.max_guests || "many"} guests · ${p.pricing_model === "per_guest" ? "per guest" : "flat"}</div>
-      `;
-      card.addEventListener("click", () => {
-        document.querySelectorAll("#package-options > div").forEach((c) => {
-          c.classList.remove("ring-2", "ring-amber-500", "border-amber-500", "bg-amber-50");
-          c.classList.add("border-slate-200");
-        });
-        card.classList.remove("border-slate-200");
-        card.classList.add("ring-2", "ring-amber-500", "border-amber-500", "bg-amber-50");
-        state.selectedPackage = p;
-        updateQuotePreview();
-      });
-      els.packageOptions.appendChild(card);
-    });
-  }
-
-  function renderAddons() {
-    els.addonOptions.innerHTML = "";
-    state.addons.forEach((a) => {
-      const wrap = document.createElement("div");
-      wrap.className = "flex items-start gap-3 p-2 border rounded-lg bg-white hover:bg-slate-50 transition";
-      wrap.innerHTML = `
-        <input type="checkbox" id="addon-${a.id}" value="${a.id}" class="mt-1 text-amber-600 focus:ring-amber-500">
-        <div>
-          <div class="font-medium text-slate-800">${escapeHtml(a.name)}</div>
-          <div class="text-xs text-slate-500">${escapeHtml(a.description || "")}</div>
-          <div class="text-sm font-medium text-slate-700 mt-0.5">${window.formatMoney(a.addon_price || a.unit_price)} each</div>
-        </div>
-      `;
-      wrap.querySelector("input").addEventListener("change", updateQuotePreview);
-      els.addonOptions.appendChild(wrap);
-    });
-  }
-
-  function showStep(n) {
-    els.stepContents.forEach((c) => c.classList.add("hidden"));
-    document.getElementById("step-" + n).classList.remove("hidden");
-    els.circles.forEach((c, i) => {
-      const done = i < n - 1;
-      c.className = `w-8 h-8 rounded-full border flex items-center justify-center text-xs font-bold mb-1 transition ${done ? "bg-amber-600 border-amber-600 text-white" : "border-slate-200 bg-slate-100 text-slate-500"}`;
-      c.textContent = done ? "\u2713" : i + 1;
-    });
-    els.labels.forEach((l, i) => {
-      l.className = `text-xs font-medium transition ${i < n - 1 ? "text-amber-700" : i === n - 1 ? "text-slate-900" : "text-slate-500"}`;
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    if (n === 5) updateReview();
-  }
-
-  // --------------------------------------------------------------- availability
-  async function checkAvailability() {
-    if (!state.selectedPackage) return;
-    const date = els.eventDate.value;
-    const start = els.startTime.value;
-    const end = els.endTime.value;
-    if (!date || !start || !end) return;
-
-    els.availabilityChip.classList.add("hidden");
-    try {
-      const res = await window.apiFetch("/api/availability", {
-        method: "POST",
-        body: {
-          package_slug: state.selectedPackage.slug,
-          event_date: date,
-          start_time: start,
-          end_time: end,
-        },
-      });
-      showChip(res.available, res);
-    } catch (e) {
-      // silent - availability is advisory
-    }
-  }
-
-  function showChip(available, res) {
-    const chip = els.availabilityChip;
-    chip.classList.remove("hidden");
-    if (available) {
-      chip.className = "p-3 rounded border border-green-200 bg-green-50 text-green-800 flex items-center gap-3 text-sm";
-      chip.innerHTML = `<span>&#10004;</span> <span>Available for ${els.eventDate.value} ${els.startTime.value}-${els.endTime.value}</span>`;
-    } else {
-      const names = (res.conflicts || []).map((c) => c.name).join(", ");
-      chip.className = "p-3 rounded border border-red-200 bg-red-50 text-red-800 flex items-center gap-3 text-sm";
-      chip.innerHTML = `<span>&#10007;</span> <span>Some gear taken: ${names || "some equipment"}</span>`;
-    }
-  }
-
-  // --------------------------------------------------------------- navigation
-  window.nextStep = function (n) {
-    if (n === 2 && !state.selectedPackage) {
-      showError("Please choose a package first.");
-      return;
-    }
-    if (n === 3) {
-      if (!els.eventDate.value || !els.startTime.value || !els.endTime.value) {
-        showError("Please pick a date and time.");
-        return;
-      }
-      checkAvailability();
-    }
-    if (n === 4 && !els.guestCount.value) {
-      showError("Please enter a guest count.");
-      return;
-    }
-    if (n === 5 && (!els.customerName.value || !els.customerEmail.value)) {
-      showError("Please enter your name and email.");
-      return;
-    }
-    showStep(n);
-  };
-
-  window.prevStep = function (n) {
-    showStep(n);
-  };
-
-  // expose for inline handlers
-  window.nextStep = window.nextStep;
-  window.prevStep = window.prevStep;
-
-  // --------------------------------------------------------------- quote preview
-  async function updateQuotePreview() {
-    if (!state.selectedPackage) {
-      els.pkgPrice.textContent = "$0.00";
-      return;
-    }
-    const guests = Number(els.guestCount.value) || 0;
-    const addons = Array.from(els.addonOptions.querySelectorAll("input:checked")).map((i) => ({
-      equipment_id: Number(i.value),
-      quantity: 1,
-    }));
-    try {
-      const res = await window.apiFetch("/api/bookings/quote", {
-        method: "POST",
-        body: {
-          package_slug: state.selectedPackage.slug,
-          guest_count: guests || null,
-          add_ons: addons,
-          extras: [],
-          promo_code: els.promoCode.value || undefined,
-        },
-      });
-      els.pkgPrice.textContent = window.formatMoney(res.total);
-    } catch (e) {
-      // keep last price
-    }
-  }
-
-  async function updateReview() {
-    if (!state.selectedPackage) return;
-    const guests = Number(els.guestCount.value) || 0;
-    const addons = Array.from(els.addonOptions.querySelectorAll("input:checked")).map((i) => {
-      const a = state.addons.find((x) => x.id === Number(i.value));
-      return { name: a.name, quantity: 1 };
-    });
-    els.reviewSummary.innerHTML = `
-      <div class="flex justify-between text-sm"><span>Package</span><span class="font-medium">${escapeHtml(state.selectedPackage.name)}</span></div>
-      <div class="flex justify-between text-sm"><span>Date</span><span class="font-medium">${els.eventDate.value}</span></div>
-      <div class="flex justify-between text-sm"><span>Time</span><span class="font-medium">${els.startTime.value} - ${els.endTime.value}</span></div>
-      <div class="flex justify-between text-sm"><span>Guests</span><span class="font-medium">${guests}</span></div>
-      <div class="flex justify-between text-sm"><span>Venue</span><span class="font-medium">${escapeHtml(els.venueName.value || "—")}</span></div>
-      <div class="flex justify-between text-sm"><span>Contact</span><span class="font-medium">${escapeHtml(els.customerName.value)} &lt;${els.customerEmail.value}&gt;</span></div>
-      ${addons.length ? `<div class="flex justify-between text-sm"><span>Add-ons</span><span class="font-medium">${addons.map((a) => a.name + " ×" + a.quantity).join(", ")}</span></div>` : ""}
-    `;
-
-    try {
-      const res = await window.apiFetch("/api/bookings/quote", {
-        method: "POST",
-        body: {
-          package_slug: state.selectedPackage.slug,
-          guest_count: guests || null,
-          add_ons: Array.from(els.addonOptions.querySelectorAll("input:checked")).map((i) => ({
-            equipment_id: Number(i.value),
-            quantity: 1,
-          })),
-          extras: [],
-          promo_code: els.promoCode.value || undefined,
-        },
-      });
-      els.quoteBreakdown.innerHTML = `
-        <div class="border-b pb-2 text-xs text-slate-500"><span>Package</span><span>${window.formatMoney(res.package_price)}</span></div>
-        ${res.extras_total > 0 ? `<div class="border-b pb-2 text-xs text-slate-500"><span>Add-ons</span><span>+${window.formatMoney(res.extras_total)}</span></div>` : ""}
-        <div class="border-b pb-2 text-xs text-slate-500"><span>Delivery</span><span>${window.formatMoney(res.delivery_fee)}</span></div>
-        ${res.discount > 0 ? `<div class="border-b pb-2 text-xs text-slate-500"><span>Discount (${res.promo_code})</span><span>-${window.formatMoney(res.discount)}</span></div>` : ""}
-        <div class="border-b pb-2 text-xs text-slate-500"><span>Tax</span><span>+${window.formatMoney(res.tax_amount)}</span></div>
-        <div class="flex justify-between text-sm font-bold mt-2 pt-2 border-t"><span>Total</span><span>${window.formatMoney(res.total)}</span></div>
-        <div class="text-xs text-slate-500 mt-2">Deposit due: ${window.formatMoney(res.deposit_amount)} · Balance: ${window.formatMoney(res.balance_due)}</div>
-      `;
-    } catch (e) {
-      showError("Could not calculate quote.");
-    }
-  }
-
-  // --------------------------------------------------------------- submit
-  els.form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!state.selectedPackage) {
-      showError("Choose a package.");
-      return;
-    }
-    if (!els.eventDate.value || !els.startTime.value || !els.endTime.value) {
-      showError("Pick a date and time.");
-      return;
-    }
-    if (!els.customerName.value || !els.customerEmail.value) {
-      showError("Name and email are required.");
-      return;
-    }
-
-    const payload = {
-      package_slug: state.selectedPackage.slug,
-      event_date: els.eventDate.value,
-      start_time: els.startTime.value,
-      end_time: els.endTime.value,
-      timezone: "America/New_York",
-      event_type: "other",
-      guest_count: Number(els.guestCount.value) || null,
-      venue_name: els.venueName.value || null,
-      venue_address: els.venueAddress.value || null,
-      customer_name: els.customerName.value,
-      customer_email: els.customerEmail.value,
-      customer_phone: els.customerPhone.value || null,
-      customer_notes: null,
-      add_ons: Array.from(els.addonOptions.querySelectorAll("input:checked")).map((i) => ({
-        equipment_id: Number(i.value),
-        quantity: 1,
-      })),
-      extras: [],
-      promo_code: els.promoCode.value || null,
-      source: "web",
+    const state = {
+      step: 1,
+      availability: null, // null = unknown, true/false after a check
+      checking: false,
+      quote: null,
+      promoChecked: "",
+      firstRender: true,
     };
 
-    els.submitBtn.disabled = true;
-    els.submitBtn.textContent = "Creating booking…";
-    els.errorMsg.classList.add("hidden");
+    // ---------------------------------------------------------- helpers
+    const pkgSlug = () => (form.querySelector("input[name=package_slug]:checked") || {}).value || "";
+    const pkg = () => packageInfo[pkgSlug()] || null;
+    const val = (name) => (form.elements[name] ? String(form.elements[name].value || "").trim() : "");
 
-    try {
-      const booking = await window.apiFetch("/api/bookings", { method: "POST", body: payload });
-      window.location.href = `/booking/${booking.reference}`;
-    } catch (e) {
-      els.submitBtn.disabled = false;
-      els.submitBtn.textContent = "Create booking";
-      if (e.status === 409 && e.error && e.error.details && e.error.details.conflicts) {
-        const names = e.error.details.conflicts.map((c) => c.name).join(", ");
-        showError(`Some equipment is already booked: ${names}. Try a different time or package.`);
-      } else {
-        showError(e.message || "Booking failed. Please try again.");
+    function addons() {
+      return FD.$$("[data-addon]", form)
+        .map((q) => ({ equipment_id: Number(q.dataset.addon), quantity: Number(q.querySelector("input").value) || 0, name: q.dataset.name }))
+        .filter((a) => a.quantity > 0);
+    }
+
+    function minDate() {
+      const d = new Date(Date.now() + config.minLeadHours * 3600 * 1000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function durationText() {
+      const s = val("start_time"), e = val("end_time");
+      if (!s || !e) return "";
+      const [sh, sm] = s.split(":").map(Number);
+      const [eh, em] = e.split(":").map(Number);
+      let mins = eh * 60 + em - (sh * 60 + sm);
+      const overnight = mins <= 0;
+      if (overnight) mins += 24 * 60;
+      const h = Math.floor(mins / 60), m = mins % 60;
+      return `${h ? h + " hr" + (h > 1 ? "s" : "") : ""}${m ? " " + m + " min" : ""}${overnight ? " — ends the next day" : ""}`;
+    }
+
+    // ---------------------------------------------------------- prefill
+    function prefill() {
+      const dateInput = $("event_date");
+      dateInput.min = minDate();
+      const max = new Date(Date.now() + config.maxDaysAhead * 86400000);
+      dateInput.max = `${max.getFullYear()}-${String(max.getMonth() + 1).padStart(2, "0")}-${String(max.getDate()).padStart(2, "0")}`;
+      if (initial.date) dateInput.value = initial.date;
+      if (initial.start) $("start_time").value = initial.start;
+      if (initial.end) $("end_time").value = initial.end;
+      if (initial.guests) $("guest_count").value = initial.guests;
+      if (initial.addons) {
+        initial.addons.split(",").forEach((pair) => {
+          const [id, qty] = pair.split(":");
+          const q = form.querySelector(`[data-addon="${Number(id)}"] input`);
+          if (q) q.value = Math.min(Number(q.max) || 50, Math.max(0, Number(qty) || 0));
+        });
+      }
+      if (config.customer) {
+        $("customer_name").value = config.customer.name || "";
+        $("customer_email").value = config.customer.email || "";
+      }
+      if (initial.package) {
+        const radio = form.querySelector(`input[name=package_slug][value="${CSS.escape(initial.package)}"]`);
+        if (radio) radio.checked = true;
+      }
+      syncPackageCards();
+    }
+
+    function syncPackageCards() {
+      FD.$$(".option-card[data-package]", form).forEach((card) => {
+        const on = card.dataset.package === pkgSlug();
+        card.classList.toggle("is-selected", on);
+        card.querySelector("input").setAttribute("aria-checked", on);
+      });
+      const p = pkg();
+      const hint = $("guest-hint");
+      if (p) {
+        const g = $("guest_count");
+        g.min = p.min || 1;
+        if (p.max) g.max = p.max; else g.removeAttribute("max");
+        hint.textContent = p.max ? `${p.name} suits ${p.min}–${p.max} guests.` : `${p.name} suits ${p.min}+ guests.`;
+        if (!g.value) g.value = p.min || "";
       }
     }
+
+    // ---------------------------------------------------------- steps
+    function showStep(n) {
+      state.step = n;
+      steps.forEach((s) => (s.hidden = Number(s.dataset.step) !== n));
+      indicators.forEach((ind) => {
+        const i = Number(ind.dataset.stepIndicator);
+        ind.classList.toggle("is-done", i < n);
+        ind.classList.toggle("is-current", i === n);
+        const label = ind.querySelector(".step-label");
+        label.classList.toggle("!text-white", i === n);
+        label.classList.toggle("!text-brand-300", i < n);
+        label.classList.toggle("!text-white/50", i > n);
+      });
+      $("back-btn").hidden = n === 1;
+      const last = n === TOTAL;
+      $("next-btn").hidden = last;
+      $("submit-btn").hidden = !last;
+      $("m-next-btn").innerHTML = last ? `${FD.icon("check", "w-4 h-4")} Send request` : `Continue ${FD.icon("chevron-right", "w-4 h-4")}`;
+      if (n === 2) checkAvailability();
+      if (n === TOTAL) renderReview();
+      FD.clearErrors(form);
+      if (!state.firstRender) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        const heading = steps[n - 1].querySelector("h2");
+        if (heading) { heading.setAttribute("tabindex", "-1"); heading.focus({ preventScroll: true }); }
+      }
+      state.firstRender = false;
+    }
+
+    function error(msg) {
+      FD.showFormError(form, { message: msg });
+      return false;
+    }
+
+    function validateStep(n) {
+      FD.clearErrors(form);
+      if (n === 1 && !pkgSlug()) return error("Please choose a package to continue.");
+      if (n === 2) {
+        let ok = true;
+        if (!val("event_date")) ok = FD.fieldError(form, "event_date", "Pick your event date") && false;
+        else if (val("event_date") < $("event_date").min) ok = FD.fieldError(form, "event_date", `Bookings need at least ${config.minLeadHours} hours' notice`) && false;
+        if (!val("start_time")) ok = FD.fieldError(form, "start_time", "Add a start time") && false;
+        if (!val("end_time")) ok = FD.fieldError(form, "end_time", "Add an end time") && false;
+        if (!ok) return false;
+        if (state.availability === false) return error("Those times aren't available for this package. Try another time, date or one of the suggested packages.");
+      }
+      if (n === 3) {
+        const g = Number(val("guest_count"));
+        const p = pkg();
+        if (!g || g < 1) return FD.fieldError(form, "guest_count", "How many guests are you expecting?") && false;
+        if (p && g < p.min) return FD.fieldError(form, "guest_count", `${p.name} needs at least ${p.min} guests — consider a smaller package`) && false;
+        if (p && p.max && g > p.max) return FD.fieldError(form, "guest_count", `${p.name} supports up to ${p.max} guests — consider a larger package`) && false;
+      }
+      if (n === 4) {
+        let ok = true;
+        if (val("customer_name").length < 2) { FD.fieldError(form, "customer_name", "Please enter your full name"); ok = false; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val("customer_email"))) { FD.fieldError(form, "customer_email", "Enter a valid email address"); ok = false; }
+        if (!val("venue_address")) { FD.fieldError(form, "venue_address", "Where should we deliver the equipment?"); ok = false; }
+        if (!form.elements.agree.checked) { FD.fieldError(form, "agree", "Please tick to confirm"); ok = false; }
+        if (!ok) { const f = form.querySelector("[aria-invalid=true]"); if (f) f.focus(); }
+        return ok;
+      }
+      return true;
+    }
+
+    function next() {
+      if (state.step === TOTAL) return form.requestSubmit();
+      if (state.step === 2 && state.checking) return; // wait for availability
+      if (!validateStep(state.step)) return;
+      showStep(state.step + 1);
+    }
+
+    // ---------------------------------------------------------- availability
+    const availBox = $("availability");
+    let availSeq = 0;
+    async function checkAvailability() {
+      $("duration-hint").textContent = durationText() ? `Event length: ${durationText()}` : "";
+      if (!pkgSlug() || !val("event_date") || !val("start_time") || !val("end_time")) {
+        state.availability = null;
+        availBox.innerHTML = "";
+        return;
+      }
+      const seq = ++availSeq;
+      state.checking = true;
+      availBox.innerHTML = `<div class="flex items-center gap-2 text-sm text-slate-500"><span class="spinner w-4 h-4"></span> Checking live availability…</div>`;
+      try {
+        const res = await FD.api("/api/availability", {
+          method: "POST",
+          body: { package_slug: pkgSlug(), event_date: val("event_date"), start_time: val("start_time"), end_time: val("end_time"), timezone: config.timezone },
+        });
+        if (seq !== availSeq) return;
+        state.availability = res.available;
+        const p = pkg();
+        if (res.available) {
+          availBox.innerHTML = `<div class="alert alert-success">${FD.icon("check")}<div><strong>Available!</strong> ${FD.escapeHtml(p.name)} is free on ${FD.escapeHtml(FD.fmtDate(val("event_date")))}.
+            <span class="block text-xs opacity-80 mt-0.5">We'll arrive ${p.setup} min before to set up.</span></div></div>`;
+        } else {
+          const items = (res.conflicts || []).map((c) => FD.escapeHtml(c.name)).join(", ");
+          const alts = (res.alternatives || []).map((a) =>
+            `<button type="button" class="chip" data-switch="${FD.escapeHtml(a.slug)}">${FD.escapeHtml(a.name)} · ${FD.money(a.base_price)}</button>`).join("");
+          availBox.innerHTML = `<div class="alert alert-warning">${FD.icon("alert")}<div><strong>Not available at that time.</strong>
+            Some equipment (${items || "gear"}) is already booked. Try a different time or date${alts ? ", or switch to a package that's free:" : "."}
+            ${alts ? `<div class="flex flex-wrap gap-2 mt-3">${alts}</div>` : ""}</div></div>`;
+          FD.$$("[data-switch]", availBox).forEach((b) => b.addEventListener("click", () => {
+            const radio = form.querySelector(`input[name=package_slug][value="${CSS.escape(b.dataset.switch)}"]`);
+            if (radio) { radio.checked = true; syncPackageCards(); refreshQuote(); checkAvailability(); }
+          }));
+        }
+      } catch (err) {
+        if (seq !== availSeq) return;
+        state.availability = err.status === 422 ? false : null;
+        availBox.innerHTML = `<div class="alert alert-${err.status === 422 ? "warning" : "info"}">${FD.icon("info")}<div>${FD.escapeHtml(err.message)}</div></div>`;
+      } finally {
+        if (seq === availSeq) state.checking = false;
+      }
+    }
+    const checkSoon = FD.debounce(checkAvailability, 350);
+
+    // ---------------------------------------------------------- quote
+    let quoteSeq = 0;
+    async function refreshQuote() {
+      const p = pkg();
+      $("sum-package").textContent = p ? p.name : "Choose a package";
+      const d = val("event_date");
+      $("sum-when").textContent = d ? `${FD.fmtDate(d)}, ${FD.fmtTime(val("start_time"))} – ${FD.fmtTime(val("end_time"))}` : "Date not set";
+      const g = Number(val("guest_count")) || 0;
+      $("sum-guests").textContent = g ? `${g} guests` : "Guests not set";
+      if (!p) return;
+      const seq = ++quoteSeq;
+      const promo = val("promo_code").toUpperCase();
+      try {
+        const q = await FD.api("/api/bookings/quote", {
+          method: "POST",
+          body: { package_slug: pkgSlug(), guest_count: g || null, add_ons: addons().map(({ equipment_id, quantity }) => ({ equipment_id, quantity })), promo_code: promo || null },
+        });
+        if (seq !== quoteSeq) return;
+        state.quote = q;
+        const line = (label, v, cls = "") => `<div class="price-line ${cls}"><span>${label}</span><span>${v}</span></div>`;
+        $("sum-lines").innerHTML =
+          line("Package", FD.money(q.package_price)) +
+          (q.extras_total > 0 ? line("Extras", FD.money(q.extras_total)) : "") +
+          (q.technician_total > 0 ? line("Technician", FD.money(q.technician_total)) : "") +
+          (q.delivery_fee > 0 ? line("Delivery", FD.money(q.delivery_fee)) : "") +
+          (q.discount > 0 ? line(`Discount (${FD.escapeHtml(q.promo_code)})`, "−" + FD.money(q.discount), "!text-emerald-700") : "") +
+          line(`Tax (${Math.round(q.tax_rate * 1000) / 10}%)`, FD.money(q.tax_amount));
+        $("sum-total").textContent = FD.money(q.total);
+        $("m-sum-total").textContent = FD.money(q.total);
+        $("m-sum-label").textContent = `${p.name} · estimated total`;
+        $("sum-deposit").textContent = `${FD.money(q.deposit_amount)} deposit confirms your booking`;
+        const msg = $("promo-msg");
+        if (promo) {
+          msg.textContent = q.promo_message || "";
+          msg.className = `hint ${q.promo_valid ? "!text-emerald-700" : "!text-red-600"}`;
+        } else {
+          msg.textContent = "";
+        }
+        state.promoChecked = promo;
+      } catch (err) {
+        if (seq === quoteSeq) $("sum-lines").innerHTML = `<p class="text-sm text-red-600">${FD.escapeHtml(err.message)}</p>`;
+      }
+    }
+    const quoteSoon = FD.debounce(refreshQuote, 250);
+
+    // ---------------------------------------------------------- review
+    function renderReview() {
+      const p = pkg();
+      const rows = [
+        ["Package", p ? p.name : "—"],
+        ["When", `${FD.fmtDate(val("event_date"))}, ${FD.fmtTime(val("start_time"))} – ${FD.fmtTime(val("end_time"))}`],
+        ["Guests", val("guest_count") || "—"],
+        ["Extras", addons().map((a) => `${a.quantity}× ${a.name}`).join(", ") || "None"],
+        ["Total", state.quote ? FD.money(state.quote.total) : "—"],
+        ["Deposit to confirm", state.quote ? FD.money(state.quote.deposit_amount) : "—"],
+      ];
+      $("review").innerHTML = rows.map(([k, v]) => `<div class="kv"><dt>${k}</dt><dd>${FD.escapeHtml(v)}</dd></div>`).join("");
+    }
+
+    // ---------------------------------------------------------- events
+    form.addEventListener("change", (e) => {
+      if (e.target.name === "package_slug") {
+        syncPackageCards();
+        refreshQuote();
+        state.availability = null;
+        // picking a package is the whole of step 1 — move on automatically
+        if (state.step === 1) setTimeout(() => showStep(2), 150);
+      }
+    });
+    ["event_date", "start_time", "end_time"].forEach((id) => $(id).addEventListener("input", () => { state.availability = null; checkSoon(); quoteSoon(); }));
+    $("guest_count").addEventListener("input", quoteSoon);
+    FD.$$("[data-addon]", form).forEach((q) => {
+      const input = q.querySelector("input");
+      q.querySelectorAll("[data-step-by]").forEach((b) => b.addEventListener("click", () => {
+        input.value = Math.min(Number(input.max) || 50, Math.max(0, (Number(input.value) || 0) + Number(b.dataset.stepBy)));
+        quoteSoon();
+      }));
+      input.addEventListener("input", quoteSoon);
+    });
+    $("promo-apply").addEventListener("click", refreshQuote);
+    $("promo_code").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); refreshQuote(); } });
+    $("next-btn").addEventListener("click", next);
+    $("m-next-btn").addEventListener("click", next);
+    $("back-btn").addEventListener("click", () => showStep(Math.max(1, state.step - 1)));
+    $("m-sum-toggle").addEventListener("click", () => {
+      const lines = state.quote ? $("sum-lines").innerText.replace(/\n+/g, " · ") : "Choose a package to see your price.";
+      FD.toast(lines, "info", 6000);
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!validateStep(4)) return;
+      if (val("promo_code") && state.quote && !state.quote.promo_valid) {
+        FD.fieldError(form, "promo_code", "Remove or fix the promo code first");
+        FD.toast(state.quote.promo_message || "That promo code can't be used.", "error");
+        return;
+      }
+      const btn = $("submit-btn");
+      FD.setLoading(btn, true, "Sending request…");
+      FD.setLoading($("m-next-btn"), true, "Sending…");
+      const payload = {
+        package_slug: pkgSlug(),
+        event_date: val("event_date"),
+        start_time: val("start_time"),
+        end_time: val("end_time"),
+        timezone: config.timezone,
+        event_type: val("event_type") || "other",
+        guest_count: Number(val("guest_count")) || null,
+        venue_name: val("venue_name") || null,
+        venue_address: val("venue_address") || null,
+        customer_name: val("customer_name"),
+        customer_email: val("customer_email"),
+        customer_phone: val("customer_phone") || null,
+        customer_notes: val("customer_notes") || null,
+        add_ons: addons().map(({ equipment_id, quantity }) => ({ equipment_id, quantity })),
+        promo_code: val("promo_code").toUpperCase() || null,
+      };
+      try {
+        const b = await FD.api("/api/bookings", { method: "POST", body: payload });
+        window.location.href = `/booking/${encodeURIComponent(b.reference)}?t=${encodeURIComponent(b.access_token)}&new=1`;
+      } catch (err) {
+        FD.setLoading(btn, false);
+        FD.setLoading($("m-next-btn"), false);
+        if (err.status === 409) {
+          state.availability = false;
+          showStep(2);
+          availBox.innerHTML = `<div class="alert alert-warning">${FD.icon("alert")}<div><strong>Someone just booked that slot.</strong> ${FD.escapeHtml(err.message)}</div></div>`;
+          return;
+        }
+        const field = err.details && err.details.field;
+        if (field === "promo_code") {
+          FD.toast(err.message, "error");
+          $("promo-msg").textContent = err.message;
+          $("promo-msg").className = "hint !text-red-600";
+          return;
+        }
+        FD.showFormError(form, err);
+      }
+    });
+
+    // ---------------------------------------------------------- go
+    prefill();
+    refreshQuote();
+    // a package chosen on a previous page (or from the home-page checker) skips step 1
+    showStep(pkgSlug() ? 2 : 1);
   });
-
-  function showError(msg) {
-    els.errorMsg.textContent = msg;
-    els.errorMsg.classList.remove("hidden");
-    setTimeout(() => (els.errorMsg.classList.add("hidden")), 5000);
-  }
-
-  function escapeHtml(str) {
-    const d = document.createElement("div");
-    d.textContent = str;
-    return d.innerHTML;
-  }
-
-  document.addEventListener("DOMContentLoaded", init);
 })();

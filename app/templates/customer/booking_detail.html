@@ -1,0 +1,21 @@
+{% extends "customer/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/ui.html" import status_badge %}
+{% block title %}Booking {{ booking.reference }}{% endblock %}
+
+{% block portal_header %}
+<a href="/customer/bookings" class="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white">{{ icon('arrow-left', 'w-4 h-4') }} All bookings</a>
+<div class="flex flex-wrap items-end justify-between gap-3 mt-2">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold">{{ booking.package_name }}</h1>
+    <p class="text-white/70 text-sm mt-1"><span class="font-mono">{{ booking.reference }}</span> · {{ booking.event_date | date_long }}</p>
+  </div>
+  {{ status_badge(booking.status) }}
+</div>
+{% endblock %}
+
+{% block portal %}
+{% set cancel_url = '/api/customer/bookings/' ~ booking.id ~ '/cancel' %}
+{% set message_url = '/customer/messages?booking=' ~ booking.id %}
+{% include "partials/booking_view.html" %}
+{% endblock %}

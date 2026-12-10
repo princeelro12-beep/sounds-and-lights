@@ -1,0 +1,146 @@
+{% extends "admin/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Promo codes{% endblock %}
+{% block header_actions %}<button type="button" class="btn btn-primary btn-sm" id="add-promo">{{ icon('plus', 'w-4 h-4') }}<span class="hidden sm:inline">New promo code</span></button>{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="p-3 sm:p-4 border-b border-slate-100 flex flex-wrap gap-3 items-center justify-between">
+    <div class="relative flex-1 min-w-[14rem]">
+      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">{{ icon('search', 'w-4 h-4') }}</span>
+      <input type="search" id="q" class="input !pl-9" placeholder="Search codes…" aria-label="Search promo codes">
+    </div>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="show-inactive" class="checkbox"> Show inactive</label>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Code</th><th>Discount</th><th class="hidden md:table-cell">Valid</th><th class="num">Used</th><th>Status</th><th class="num">Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div id="empty" class="empty" hidden><div class="empty-icon">{{ icon('tag') }}</div><h3>No promo codes</h3><p class="text-sm">Create a code to run a discount campaign.</p></div>
+</div>
+
+<div id="promo-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="promo-title" hidden>
+  <div class="modal-backdrop" data-modal-close></div>
+  <form id="promo-form" class="modal-panel" novalidate>
+    <div class="modal-head"><h2 id="promo-title" class="text-lg font-bold">New promo code</h2><button type="button" class="btn btn-ghost btn-icon" data-modal-close aria-label="Close">{{ icon('x') }}</button></div>
+    <div class="modal-body grid grid-cols-2 gap-4">
+      <div data-form-error class="alert alert-danger col-span-2" hidden></div>
+      <div class="col-span-2"><label class="label" for="pr-code">Code</label><input id="pr-code" name="code" class="input uppercase font-mono tracking-wider" maxlength="40" required placeholder="SUMMER15"><p class="hint">Letters, numbers, dashes. Customers type this at checkout.</p></div>
+      <div class="col-span-2"><label class="label" for="pr-desc">Description <span class="opt">(internal)</span></label><input id="pr-desc" name="description" class="input" maxlength="255" placeholder="e.g. Summer wedding campaign"></div>
+      <div><label class="label" for="pr-type">Type</label><select id="pr-type" name="discount_type" class="select"><option value="percent">Percentage off</option><option value="fixed">Fixed amount off</option></select></div>
+      <div><label class="label" for="pr-value">Value</label><input id="pr-value" name="value" type="number" step="0.01" min="0" class="input" required><p class="hint" id="value-hint">% of the subtotal</p></div>
+      <div><label class="label" for="pr-min">Minimum spend</label><input id="pr-min" name="min_subtotal" type="number" step="0.01" min="0" class="input" value="0"></div>
+      <div><label class="label" for="pr-max">Usage limit <span class="opt">(blank = unlimited)</span></label><input id="pr-max" name="max_uses" type="number" min="1" class="input"></div>
+      <div><label class="label" for="pr-from">Valid from <span class="opt">(optional)</span></label><input id="pr-from" name="valid_from" type="date" class="input"></div>
+      <div><label class="label" for="pr-to">Valid until <span class="opt">(optional)</span></label><input id="pr-to" name="valid_to" type="date" class="input"></div>
+      <label class="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" class="checkbox" checked> Active</label>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-modal-close>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const rows = document.getElementById("rows");
+  const form = document.getElementById("promo-form");
+  const q = document.getElementById("q"), showInactive = document.getElementById("show-inactive");
+  let promos = [], editing = null;
+  const today = FD.todayISO();
+
+  const describe = (p) => p.discount_type === "percent" ? `${Number(p.value)}% off` : `${FD.money(p.value)} off`;
+  function validity(p) {
+    if (p.valid_to && p.valid_to < today) return `<span class="text-red-600">Expired ${FD.fmtDate(p.valid_to, { month: "short", day: "numeric", year: "numeric" })}</span>`;
+    if (p.valid_from && p.valid_from > today) return `Starts ${FD.fmtDate(p.valid_from, { month: "short", day: "numeric" })}`;
+    if (p.valid_to) return `Until ${FD.fmtDate(p.valid_to, { month: "short", day: "numeric", year: "numeric" })}`;
+    return "No end date";
+  }
+
+  async function load() {
+    try { promos = await FD.api("/api/admin/promos?active_only=false"); render(); }
+    catch (err) { rows.innerHTML = `<tr><td colspan="6"><div class="alert alert-danger">${FD.icon("alert")}<div>${FD.escapeHtml(err.message)}</div></div></td></tr>`; }
+  }
+
+  function render() {
+    const term = q.value.trim().toUpperCase();
+    const list = promos.filter(p => (p.is_active || showInactive.checked) && (!term || p.code.includes(term) || (p.description || "").toUpperCase().includes(term)));
+    document.getElementById("empty").hidden = list.length > 0;
+    rows.innerHTML = list.map(p => `
+      <tr class="${p.is_active ? "" : "opacity-60"}">
+        <td><p class="font-mono font-bold tracking-wider">${FD.escapeHtml(p.code)}</p><p class="text-xs text-slate-500">${FD.escapeHtml(p.description || "")}</p></td>
+        <td><p class="font-semibold">${describe(p)}</p>${p.min_subtotal > 0 ? `<p class="text-xs text-slate-500">min. ${FD.money(p.min_subtotal)}</p>` : ""}</td>
+        <td class="hidden md:table-cell text-sm">${validity(p)}</td>
+        <td class="num">${p.uses_count}${p.max_uses ? ` / ${p.max_uses}` : ""}</td>
+        <td><span class="badge ${p.is_active ? "badge--confirmed" : "badge--cancelled"}">${p.is_active ? "Active" : "Inactive"}</span></td>
+        <td class="num"><div class="flex justify-end gap-1">
+          <button class="btn btn-ghost btn-sm" data-edit="${p.id}">Edit</button>
+          <button class="btn btn-ghost btn-sm" data-toggle-promo="${p.id}">${p.is_active ? "Pause" : "Activate"}</button>
+          <button class="btn btn-ghost btn-sm text-red-600" data-delete="${p.id}">Delete</button></div></td>
+      </tr>`).join("");
+  }
+
+  const syncHint = () => { document.getElementById("value-hint").textContent = form.elements.discount_type.value === "percent" ? "% of the subtotal (1–100)" : "Amount taken off the subtotal"; };
+  form.elements.discount_type.addEventListener("change", syncHint);
+
+  function open(p) {
+    editing = p || null;
+    form.reset(); FD.clearErrors(form);
+    document.getElementById("promo-title").textContent = p ? `Edit ${p.code}` : "New promo code";
+    if (p) {
+      ["code", "description", "discount_type", "value", "min_subtotal", "max_uses", "valid_from", "valid_to"].forEach(k => form.elements[k].value = p[k] ?? "");
+      form.elements.is_active.checked = p.is_active;
+    }
+    syncHint();
+    FD.openModal("promo-modal");
+  }
+
+  document.getElementById("add-promo").addEventListener("click", () => open(null));
+  q.addEventListener("input", render);
+  showInactive.addEventListener("change", render);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = FD.formData(form);
+    FD.clearErrors(form);
+    if (!/^[A-Za-z0-9_-]{2,40}$/.test(d.code)) return FD.fieldError(form, "code", "Use 2–40 letters, numbers, dashes or underscores");
+    if (!(Number(d.value) > 0)) return FD.fieldError(form, "value", "Enter a discount greater than zero");
+    if (d.discount_type === "percent" && Number(d.value) > 100) return FD.fieldError(form, "value", "A percentage can't be more than 100");
+    const body = {
+      code: d.code.toUpperCase(), description: d.description || null, discount_type: d.discount_type, value: Number(d.value),
+      min_subtotal: Number(d.min_subtotal || 0), max_uses: d.max_uses ? Number(d.max_uses) : null,
+      valid_from: d.valid_from || null, valid_to: d.valid_to || null, is_active: form.elements.is_active.checked,
+    };
+    const btn = form.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Saving…");
+    try {
+      if (editing) await FD.api(`/api/admin/promos/${editing.id}`, { method: "PATCH", body });
+      else await FD.api("/api/admin/promos", { method: "POST", body });
+      FD.closeModal("promo-modal");
+      FD.toast(editing ? "Promo code updated." : "Promo code created.", "success");
+      load();
+    } catch (err) { FD.showFormError(form, err); }
+    finally { FD.setLoading(btn, false); }
+  });
+
+  rows.addEventListener("click", async (e) => {
+    const find = (attr) => { const el = e.target.closest(`[${attr}]`); return el ? promos.find(p => p.id === Number(el.getAttribute(attr))) : null; };
+    const edit = find("data-edit"), toggle = find("data-toggle-promo"), del = find("data-delete");
+    if (edit) open(edit);
+    if (toggle) {
+      try { await FD.api(`/api/admin/promos/${toggle.id}`, { method: "PATCH", body: { is_active: !toggle.is_active } }); FD.toast(toggle.is_active ? "Promo paused." : "Promo activated.", "success"); load(); }
+      catch (err) { FD.toast(err.message, "error"); }
+    }
+    if (del) {
+      if (!(await FD.confirmDialog({ title: `Delete ${del.code}?`, message: "Existing bookings keep their discount. Consider pausing instead if you might reuse it.", confirmText: "Delete", danger: true }))) return;
+      try { await FD.api(`/api/admin/promos/${del.id}`, { method: "DELETE" }); FD.toast("Promo code deleted.", "success"); load(); }
+      catch (err) { FD.toast(err.message, "error"); }
+    }
+  });
+
+  load();
+});
+</script>
+{% endblock %}

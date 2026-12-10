@@ -1,0 +1,43 @@
+{#- Floating AI chat widget (shares its conversation with the /chat page). -#}
+{%- from "partials/icons.html" import icon -%}
+<div class="no-print">
+  <button type="button" id="chat-launcher" class="chat-fab fixed z-40 bottom-5 right-5 btn btn-dark shadow-xl !rounded-full !pl-3 !pr-4 gap-2"
+          aria-controls="chat-panel" aria-expanded="false" aria-label="Chat with our booking assistant">
+    <span class="relative flex">{{ icon('bot') }}<span class="glow-dot absolute -top-0.5 -right-0.5 !w-2 !h-2"></span></span>
+    <span class="hidden sm:inline">Ask our assistant</span>
+  </button>
+
+  <section id="chat-panel" role="dialog" aria-modal="false" aria-labelledby="chat-panel-title" hidden
+           class="fixed z-50 inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[25rem] h-[min(42rem,88dvh)] sm:h-[min(40rem,calc(100dvh-7rem))] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+    <header class="stage px-4 py-3 flex items-center gap-3 shrink-0">
+      <span class="relative icon-tile !w-10 !h-10 !bg-white/10 !text-brand-300">{{ icon('bot') }}<span class="glow-dot absolute -bottom-0.5 -right-0.5"></span></span>
+      <div class="flex-1 min-w-0">
+        <h2 id="chat-panel-title" class="font-bold leading-tight text-[0.95rem]">{{ settings.app_name }} assistant</h2>
+        <p id="chat-engine" class="text-xs text-white/60 truncate">Online · replies instantly</p>
+      </div>
+      <button type="button" id="chat-reset" class="btn btn-glass btn-icon !w-9 !h-9" title="Start a new conversation" aria-label="Start a new conversation">{{ icon('refresh', 'w-4 h-4') }}</button>
+      <a href="/chat" class="btn btn-glass btn-icon !w-9 !h-9 hidden sm:inline-flex" title="Open full screen" aria-label="Open the assistant full screen">{{ icon('external', 'w-4 h-4') }}</a>
+      <button type="button" id="chat-close" class="btn btn-glass btn-icon !w-9 !h-9" aria-label="Close chat">{{ icon('x', 'w-4 h-4') }}</button>
+    </header>
+
+    <div id="chat-log" class="flex-1 overflow-y-auto px-4 py-4 space-y-3" aria-live="polite" aria-label="Conversation">
+      <div class="flex gap-2.5">
+        <span class="avatar !w-8 !h-8 !bg-ink !text-brand-300 shrink-0">{{ icon('bot', 'w-4 h-4') }}</span>
+        <div class="bubble bubble-bot">Hi! 👋 I can suggest the right package, check if your date is free, give you an exact price, and get your booking started.
+
+What are you planning?</div>
+      </div>
+    </div>
+
+    <div class="border-t border-slate-200 bg-slate-50/80 px-3 pt-2.5 shrink-0" style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom))">
+      <div id="chat-suggestions" class="scroll-x flex gap-2 pb-2.5"></div>
+      <form id="chat-form" class="flex gap-2 items-end">
+        <label for="chat-input" class="sr-only">Type your message</label>
+        <textarea id="chat-input" rows="1" maxlength="1500" class="textarea !min-h-[2.75rem] !py-2.5 resize-none max-h-36" placeholder="Ask about packages, dates, prices…"></textarea>
+        <button type="submit" id="chat-send" class="btn btn-primary btn-icon !w-11 !h-11 shrink-0" aria-label="Send message">{{ icon('send', 'w-5 h-5') }}</button>
+      </form>
+      <p class="text-[10.5px] text-slate-400 mt-1.5 text-center">AI answers can be wrong — your booking page always shows the final price.</p>
+    </div>
+  </section>
+</div>
+<script src="/static/js/chat.js?v={{ static_version }}" defer></script>

@@ -155,7 +155,30 @@ class Booking(Base, TimestampMixin):
         passive_deletes=True,
         order_by="BookingStatusHistory.id",
     )
+    add_ons: Mapped[list["BookingAddOn"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+        order_by="BookingAddOn.id",
+    )
+    extras: Mapped[list["BookingExtra"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+        order_by="BookingExtra.id",
+    )
     chat_session: Mapped["ChatSession | None"] = relationship(lazy="selectin")
+
+    @property
+    def is_active(self) -> bool:
+        """True while the booking still reserves equipment."""
+        return self.status in (BookingStatus.PENDING, BookingStatus.CONFIRMED)
+
+    @property
+    def amount_paid(self) -> Decimal:
+        total = self.total or Decimal("0")
+        balance = self.balance_due if self.balance_due is not None else total
+        return max(Decimal("0"), total - balance)
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<Booking {self.reference} {self.status.value}>"
@@ -219,6 +242,14 @@ class BookingAddOn(Base):
     notes: Mapped[str | None] = mapped_column(String(255))
 
     equipment: Mapped["Equipment"] = relationship(lazy="joined")
+
+    @property
+    def equipment_name(self) -> str | None:
+        return self.equipment.name if self.equipment else None
+
+    @property
+    def line_total(self) -> Decimal:
+        return (self.unit_price or Decimal("0")) * (self.quantity or 0)
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<BookingAddOn equipment={self.equipment_id} x{self.quantity}>"

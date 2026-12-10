@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     app_description: str = (
         "Online booking, reservation and availability management for Force Dynamic Pro sound and lighting rental."
     )
-    debug: bool = False
+    debug: bool = True
     host: str = "127.0.0.1"
     port: int = 8000
 
@@ -62,13 +62,19 @@ class Settings(BaseSettings):
     business_close_hour: int = 26
 
     # ------------------------------------------------------------------- llm
-    llm_provider: str = "auto"  # auto | openai | langchain | rule
+    llm_provider: str = "auto"  # auto | grok | openai | langchain | rule
     openai_api_key: str = ""
     openai_base_url: str = ""
     openai_model: str = "gpt-4o-mini"
     langchain_model: str = "gpt-4o-mini"
+    #: xAI Grok (OpenAI-compatible API) — https://console.x.ai
+    xai_api_key: str = ""
+    xai_base_url: str = "https://api.x.ai/v1"
+    xai_model: str = "grok-4.3"
     llm_timeout_seconds: float = 20.0
     llm_confidence_threshold: float = 0.45
+    #: messages per minute one visitor may send to the AI assistant (protects your API bill)
+    chat_rate_limit_per_minute: int = 12
 
     # ------------------------------------------------------------------ smtp
     smtp_host: str = ""
@@ -89,18 +95,35 @@ class Settings(BaseSettings):
     contact_address: str = "1247 Industrial Parkway, Riverside, NY 10027"
     service_area: str = "Within 120 miles of Riverside, NY — longer distances quoted on request."
     business_hours: str = "Mon–Sat 8:00 AM – 10:00 PM · Load-in windows available from 6:00 AM"
+    #: public URL used to build links in emails (e.g. https://book.example.com)
+    site_url: str = ""
+
+    # ------------------------------------------------------------- currency
+    currency_code: str = "PHP"
+    currency_symbol: str = "₱"
+    currency_locale: str = "en-PH"
+
+    # ----------------------------------------------------------------- seed
+    #: create sample customers + bookings on an empty database (handy for demos)
+    seed_demo_data: bool = True
 
     @field_validator("llm_provider")
     @classmethod
     def _normalise_provider(cls, value: str) -> str:
         value = (value or "auto").strip().lower()
-        if value not in {"auto", "openai", "langchain", "rule"}:
+        if value == "xai":
+            value = "grok"
+        if value not in {"auto", "grok", "openai", "langchain", "rule"}:
             return "auto"
         return value
 
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def is_mysql(self) -> bool:
+        return self.database_url.startswith(("mysql", "mariadb"))
 
     @property
     def is_postgres(self) -> bool:
@@ -111,7 +134,9 @@ class Settings(BaseSettings):
         """True when a real LLM provider is configured and usable."""
         if self.llm_provider == "rule":
             return False
-        return bool(self.openai_api_key)
+        if self.llm_provider == "grok":
+            return bool(self.xai_api_key)
+        return bool(self.openai_api_key or self.xai_api_key)
 
     @property
     def smtp_enabled(self) -> bool:
@@ -120,6 +145,34 @@ class Settings(BaseSettings):
     @property
     def sms_enabled(self) -> bool:
         return bool(self.twilio_account_sid and self.twilio_auth_token and self.twilio_from)
+
+    @property
+    def base_url(self) -> str:
+        """Absolute site URL without a trailing slash (for links in emails)."""
+        if self.site_url:
+            return self.site_url.rstrip("/")
+        return f"http://{self.host}:{self.port}"
+
+    @property
+    def database_label(self) -> str:
+        if self.is_sqlite:
+            return "sqlite"
+        if self.is_mysql:
+            return "mysql"
+        if self.is_postgres:
+            return "postgres"
+        return "other"
+
+    def format_money(self, value) -> str:
+        """Format an amount with the configured currency symbol, e.g. ``₱1,234.50``."""
+        from decimal import Decimal, InvalidOperation
+
+        try:
+            amount = Decimal(str(value if value is not None else 0))
+        except (InvalidOperation, ValueError):
+            amount = Decimal("0")
+        sign = "-" if amount < 0 else ""
+        return f"{sign}{self.currency_symbol}{abs(amount):,.2f}"
 
 
 @lru_cache(maxsize=1)

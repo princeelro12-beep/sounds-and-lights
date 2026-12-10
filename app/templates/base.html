@@ -1,61 +1,127 @@
+{%- from "partials/icons.html" import icon -%}
+{%- from "partials/logo.html" import logo -%}
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title | default("Force Dynamic Pro") }} — Sound & Lights Rental</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/app.css">
+  {% include "partials/head.html" %}
+  <title>{% block title %}{{ settings.app_tagline }}{% endblock %} · {{ settings.app_name }}</title>
   {% block extra_head %}{% endblock %}
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans antialiased">
-  {% block chat_widget %}{% endblock %}
+<body class="min-h-screen flex flex-col antialiased {% block body_class %}{% endblock %}">
+  <a href="#main" class="skip-link">Skip to content</a>
 
-  <nav class="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-sm">
+  {%- set path = request.url.path -%}
+  {%- macro navlink(href, label, match=None) -%}
+    {%- set active = path == href or (match and path.startswith(match)) -%}
+    <a href="{{ href }}" class="px-3 py-2 rounded-lg text-sm font-semibold transition {{ 'text-white bg-white/10' if active else 'text-white/70 hover:text-white hover:bg-white/5' }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+  {%- endmacro -%}
+
+  <header class="sticky top-0 z-50 bg-ink/95 backdrop-blur supports-[backdrop-filter]:bg-ink/80 border-b border-white/10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between h-16 items-center">
+      <div class="flex h-16 items-center justify-between gap-4">
+        {{ logo(dark=true) }}
+
+        <nav class="hidden lg:flex items-center gap-1" aria-label="Main">
+          {{ navlink('/packages', 'Packages', '/packages') }}
+          {{ navlink('/#how-it-works', 'How it works') }}
+          {{ navlink('/chat', 'Ask our assistant') }}
+          {{ navlink('/booking/lookup', 'Manage booking', '/booking') }}
+        </nav>
+
         <div class="flex items-center gap-2">
-          <div class="bg-amber-600 text-white px-2 py-1 rounded font-bold text-xs tracking-wide">FDP</div>
-          <span class="font-bold text-xl tracking-tight">Force Dynamic <span class="text-amber-600">Pro</span></span>
-        </div>
-        <div class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-          <a href="/" class="hover:text-amber-600 transition">Home</a>
-          <a href="/packages" class="hover:text-amber-600 transition">Packages</a>
-          <a href="/book" class="hover:text-amber-600 transition">Book</a>
-          <a href="/chat" class="hover:text-amber-600 transition">Assistant</a>
-        </div>
-        <div class="flex items-center gap-3">
-          <a href="/booking/lookup" class="text-sm font-medium text-slate-600 hover:text-amber-600">My Booking</a>
-          <a href="/customer/login" class="text-sm font-medium text-slate-600 hover:text-amber-600">Sign in</a>
-          <a href="/customer/register" class="text-sm font-medium text-amber-600 hover:text-amber-700">Register</a>
+          {% if current_customer %}
+          <div class="dropdown">
+            <button type="button" class="flex items-center gap-2 rounded-full pl-1 pr-2.5 py-1 hover:bg-white/10 text-white" data-toggle="#account-menu" aria-haspopup="true" aria-expanded="false">
+              <span class="avatar w-8 h-8 text-xs">{{ (current_customer.full_name or current_customer.username)[:1] | upper }}</span>
+              <span class="hidden sm:block text-sm font-semibold max-w-[9rem] truncate">{{ current_customer.full_name or current_customer.username }}</span>
+              {{ icon('chevron-down', 'w-4 h-4 text-white/60') }}
+            </button>
+            <div id="account-menu" class="dropdown-menu" hidden>
+              <div class="px-3 py-2 border-b border-slate-100 mb-1">
+                <p class="text-sm font-semibold truncate">{{ current_customer.full_name or current_customer.username }}</p>
+                <p class="text-xs text-slate-500 truncate">{{ current_customer.email }}</p>
+              </div>
+              <a class="dropdown-item" href="/customer/dashboard">{{ icon('layout') }} My dashboard</a>
+              <a class="dropdown-item" href="/customer/bookings">{{ icon('calendar') }} My bookings</a>
+              <a class="dropdown-item" href="/customer/messages">{{ icon('message') }} Messages</a>
+              <a class="dropdown-item" href="/customer/profile">{{ icon('settings') }} Account settings</a>
+              <div class="divider my-1"></div>
+              <button type="button" class="dropdown-item text-red-600" data-logout="/api/customer/auth/logout">{{ icon('log-out') }} Sign out</button>
+            </div>
+          </div>
+          {% else %}
+          <a href="/customer/login" class="hidden sm:inline-flex btn btn-sm btn-ghost !text-white/80 hover:!text-white hover:!bg-white/10">Sign in</a>
+          {% endif %}
+          <a href="/book" class="btn btn-primary btn-sm hidden sm:inline-flex">{{ icon('calendar', 'w-4 h-4') }} Book now</a>
+          <button type="button" class="lg:hidden btn btn-icon btn-glass" data-toggle="#mobile-nav" aria-controls="mobile-nav" aria-expanded="false" aria-label="Open menu">
+            {{ icon('menu') }}
+          </button>
         </div>
       </div>
     </div>
-  </nav>
 
-  {% block content %}{% endblock %}
+    <div id="mobile-nav" class="lg:hidden border-t border-white/10 bg-ink" hidden>
+      <nav class="max-w-7xl mx-auto px-4 py-3 grid gap-1" aria-label="Mobile">
+        <a href="/packages" class="flex items-center gap-3 px-3 py-3 rounded-xl text-white/85 hover:bg-white/5 font-semibold">{{ icon('package') }} Packages</a>
+        <a href="/#how-it-works" class="flex items-center gap-3 px-3 py-3 rounded-xl text-white/85 hover:bg-white/5 font-semibold">{{ icon('help') }} How it works</a>
+        <a href="/chat" class="flex items-center gap-3 px-3 py-3 rounded-xl text-white/85 hover:bg-white/5 font-semibold">{{ icon('bot') }} Ask our assistant</a>
+        <a href="/booking/lookup" class="flex items-center gap-3 px-3 py-3 rounded-xl text-white/85 hover:bg-white/5 font-semibold">{{ icon('search') }} Manage a booking</a>
+        {% if current_customer %}
+        <a href="/customer/dashboard" class="flex items-center gap-3 px-3 py-3 rounded-xl text-white/85 hover:bg-white/5 font-semibold">{{ icon('layout') }} My dashboard</a>
+        {% else %}
+        <a href="/customer/login" class="flex items-center gap-3 px-3 py-3 rounded-xl text-white/85 hover:bg-white/5 font-semibold">{{ icon('log-in') }} Sign in / Create account</a>
+        {% endif %}
+        <a href="/book" class="btn btn-primary btn-lg mt-2">{{ icon('calendar') }} Book your event</a>
+      </nav>
+    </div>
+  </header>
 
-  <footer class="border-t border-slate-200 bg-white mt-auto py-10">
-    <div class="max-w-7xl mx-auto px-4 text-center text-slate-500 text-sm">
-      Force Dynamic Pro — Professional Sound &amp; Lights Rental · Riverside, NY ·
-      <a href="tel:+15550142200" class="text-amber-600 hover:underline">+1 (555) 014-2200</a> ·
-      <a href="mailto:bookings@forcedynamic.pro" class="text-amber-600 hover:underline">bookings@forcedynamic.pro</a>
+  <main id="main" class="flex-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block footer %}
+  <footer class="stage mt-16 text-white/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="sm:col-span-2 lg:col-span-1">
+        {{ logo(dark=true) }}
+        <p class="mt-4 text-sm text-white/60 leading-relaxed">Professional PA, lighting, staging and crew for weddings, corporate events, parties and concerts.</p>
+      </div>
+      <div>
+        <h3 class="text-white font-semibold mb-3 text-sm">Book</h3>
+        <ul class="space-y-2 text-sm">
+          <li><a class="hover:text-white" href="/packages">Browse packages</a></li>
+          <li><a class="hover:text-white" href="/book">Start a booking</a></li>
+          <li><a class="hover:text-white" href="/booking/lookup">Manage a booking</a></li>
+          <li><a class="hover:text-white" href="/chat">Ask our assistant</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="text-white font-semibold mb-3 text-sm">Contact</h3>
+        <ul class="space-y-2.5 text-sm">
+          <li class="flex gap-2">{{ icon('phone', 'w-4 h-4 mt-0.5 text-brand-400 shrink-0') }}<a class="hover:text-white" href="tel:{{ settings.contact_phone | replace(' ', '') }}">{{ settings.contact_phone }}</a></li>
+          <li class="flex gap-2">{{ icon('mail', 'w-4 h-4 mt-0.5 text-brand-400 shrink-0') }}<a class="hover:text-white break-all" href="mailto:{{ settings.contact_email }}">{{ settings.contact_email }}</a></li>
+          <li class="flex gap-2">{{ icon('map-pin', 'w-4 h-4 mt-0.5 text-brand-400 shrink-0') }}<span>{{ settings.contact_address }}</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="text-white font-semibold mb-3 text-sm">Hours &amp; service area</h3>
+        <p class="text-sm text-white/60 leading-relaxed">{{ settings.business_hours }}</p>
+        <p class="text-sm text-white/60 leading-relaxed mt-2">{{ settings.service_area }}</p>
+      </div>
+    </div>
+    <div class="border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row gap-2 justify-between text-xs text-white/50">
+        <p>© {{ now().year }} {{ settings.app_name }}. All rights reserved.</p>
+        <p><a href="/admin/login" class="hover:text-white/80">Staff sign in</a></p>
+      </div>
     </div>
   </footer>
+  {% endblock %}
 
-  <script>
-    window.APP_BASE = "";
-    window.CSRF_COOKIE_NAME = "fd_csrf";
-    function getCookie(name){
-      const v = document.cookie.match("(^|;)\\s*"+name+"=([^;]+)");
-      return v ? decodeURIComponent(v[2]) : null;
-    }
-    window.getCsrfToken = () => getCookie(window.CSRF_COOKIE_NAME);
-  </script>
-  <script src="/static/js/app.js"></script>
+  {% block chat_fab %}{% include "partials/chat_widget.html" %}{% endblock %}
+
+  <div id="toast-region" role="status" aria-live="polite"></div>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

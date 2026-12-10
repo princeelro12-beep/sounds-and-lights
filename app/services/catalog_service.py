@@ -40,7 +40,8 @@ def list_packages(
         statement = statement.where(Package.category == category)
     if featured is not None:
         statement = statement.where(Package.is_featured == featured)
-    statement = statement.where(Package.is_active == active_only)
+    if active_only:
+        statement = statement.where(Package.is_active == True)  # noqa: E712
     statement = statement.order_by(Package.sort_order, Package.name)
     return session.scalars(statement).all()
 

@@ -73,7 +73,7 @@ def _make_booking(session, reference, status):
         guest_count=50,
         subtotal=pkg.base_price,
         total=pkg.base_price,
-        deposit_amount=pkg.base_price * 0.3,
+        deposit_amount=pkg.base_price * Decimal("0.3"),
     )
     session.add(booking)
     session.flush()

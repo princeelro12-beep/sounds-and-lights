@@ -7,9 +7,11 @@ from app.api.routes.admin.auth import router as auth_router
 from app.api.routes.admin.bookings import router as bookings_router
 from app.api.routes.admin.customers import router as customers_router
 from app.api.routes.admin.dashboard import router as dashboard_router
+from app.api.routes.admin.earnings import router as earnings_router
 from app.api.routes.admin.inventory import router as inventory_router
 from app.api.routes.admin.packages import router as packages_router
 from app.api.routes.admin.promos import router as promos_router
+from app.api.routes.admin.profile import router as profile_router
 from app.models.admin import AdminUser
 from app.models.booking import Booking
 from app.models.booking import BookingStatus
@@ -30,6 +32,8 @@ router.include_router(promos_router)
 router.include_router(inventory_router)
 router.include_router(bookings_router)
 router.include_router(customers_router)
+router.include_router(profile_router)
+router.include_router(earnings_router)
 
 
 @router.get("", response_model=AdminIndexOut)

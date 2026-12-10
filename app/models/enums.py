@@ -63,6 +63,7 @@ class BookingSource(StrEnum):
     CHAT = "chat"
     ADMIN = "admin"
     PHONE = "phone"
+    CUSTOMER_PORTAL = "customer_portal"
 
 
 class DiscountType(StrEnum):
@@ -91,6 +92,17 @@ class BookingEventType(StrEnum):
     FESTIVAL = "festival"
     SPEECH = "speech"
     OTHER = "other"
+
+
+class ConversationStatus(StrEnum):
+    OPEN = "open"
+    CLOSED = "closed"
+    ARCHIVED = "archived"
+
+
+class MessageSenderType(StrEnum):
+    CUSTOMER = "customer"
+    ADMIN = "admin"
 
 
 #: Legal booking status transitions.  Enforced by the booking service.

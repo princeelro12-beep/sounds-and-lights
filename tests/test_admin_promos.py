@@ -38,7 +38,6 @@ def test_admin_create_promo(client):
             "is_active": True,
         },
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     assert r.status_code == 201, r.text
     assert r.json()["code"] == "TEST20"
@@ -52,13 +51,11 @@ def test_admin_create_duplicate_promo(client):
         "/api/admin/promos",
         json={"code": "DUP99", "discount_type": "fixed", "value": 5.0, "is_active": True},
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     r = client.post(
         "/api/admin/promos",
         json={"code": "DUP99", "discount_type": "fixed", "value": 5.0, "is_active": True},
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     assert r.status_code == 409, r.text
 
@@ -70,7 +67,6 @@ def test_admin_update_promo(client):
         "/api/admin/promos",
         json={"code": "UPD99", "discount_type": "fixed", "value": 5.0, "is_active": True},
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     r = client.get("/api/admin/promos?q=UPD99")
     pid = r.json()[0]["id"]
@@ -78,7 +74,6 @@ def test_admin_update_promo(client):
         f"/api/admin/promos/{pid}",
         json={"value": 12.0, "is_active": False},
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     assert r.status_code == 200, r.text
     assert r.json()["value"] == 12.0
@@ -92,14 +87,12 @@ def test_admin_delete_promo(client):
         "/api/admin/promos",
         json={"code": "DEL99", "discount_type": "fixed", "value": 1.0, "is_active": True},
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     r = client.get("/api/admin/promos?q=DEL99")
     pid = r.json()[0]["id"]
     r = client.delete(
         f"/api/admin/promos/{pid}",
         headers={"X-CSRF-Token": csrf},
-        cookies=cookies,
     )
     assert r.status_code == 204, r.text
     r = client.get("/api/admin/promos?q=DEL99")

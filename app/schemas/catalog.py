@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import date, time
 from typing import Any
 
 from app.models.enums import EquipmentCategory, PackageCategory, PricingModel
 from app.schemas.common import Money
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class EquipmentOut(BaseModel):
@@ -79,22 +80,35 @@ class PackageListParams(BaseModel):
 
 
 class AvailabilityProbe(BaseModel):
-    package_slug: str
-    event_date: str  # YYYY-MM-DD
-    start_time: str  # HH:MM
-    end_time: str  # HH:MM
-    timezone: str | None = None
+    package_slug: str = Field(min_length=1, max_length=160)
+    event_date: date
+    start_time: time
+    end_time: time
+    timezone: str | None = Field(default=None, max_length=64)
 
 
 class EquipmentConflict(BaseModel):
+    """A component that is short for the requested window.
+
+    ``conflicting_bookings`` is intentionally not exposed publicly: other
+    customers' booking references are private.
+    """
+
     equipment_id: int
     name: str
     required_quantity: int
     available_quantity: int
-    conflicting_bookings: list[str] = []
+
+
+class AlternativePackage(BaseModel):
+    id: int
+    name: str
+    slug: str
+    category: str
+    base_price: Money
 
 
 class AvailabilityResult(BaseModel):
     available: bool
     conflicts: list[EquipmentConflict] = []
-    alternatives: list[PackageOut] = []
+    alternatives: list[AlternativePackage] = []

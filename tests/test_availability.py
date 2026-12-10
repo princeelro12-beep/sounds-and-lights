@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from helpers import FUTURE_ISO
+
 from datetime import timedelta
 
 from app.core.time_utils import resolve_window
@@ -59,7 +61,7 @@ def test_available_when_no_conflicts(client):
 
     with session_scope() as session:
         pkg = get_package(session, "acoustic-set")
-        start, end = resolve_window("2026-12-20", "18:00", "22:00")
+        start, end = resolve_window(FUTURE_ISO, "18:00", "22:00")
         result = check_availability(session, package_id=pkg.id, start_at=start, end_at=end)
         assert result["available"] is True
         assert result["conflicts"] == []
@@ -71,7 +73,7 @@ def test_conflict_on_overlap(client):
 
     with session_scope() as session:
         pkg = get_package(session, "major-concert-setup")
-        start, end = resolve_window("2026-12-20", "18:00", "22:00")
+        start, end = resolve_window(FUTURE_ISO, "18:00", "22:00")
         hs, he = _hold_bounds(session, pkg, start, end)
         _make_confirmed_booking(session, pkg, "FDP-EXISTNG", start, end, hs, he)
 
@@ -85,11 +87,11 @@ def test_back_to_back_is_not_a_conflict(client):
 
     with session_scope() as session:
         pkg = get_package(session, "acoustic-set")
-        s1, e1 = resolve_window("2026-12-20", "14:00", "18:00")
+        s1, e1 = resolve_window(FUTURE_ISO, "14:00", "18:00")
         hs1, he1 = _hold_bounds(session, pkg, s1, e1)
         _make_confirmed_booking(session, pkg, "FDP-FIRST", s1, e1, hs1, he1)
 
-        s2, e2 = resolve_window("2026-12-20", "18:00", "22:00")
+        s2, e2 = resolve_window(FUTURE_ISO, "18:00", "22:00")
         result = check_availability(session, package_id=pkg.id, start_at=s2, end_at=e2)
         assert result["available"] is True
 
@@ -99,7 +101,7 @@ def test_cancelled_booking_releases_stock(client):
 
     with session_scope() as session:
         pkg = get_package(session, "major-concert-setup")
-        s1, e1 = resolve_window("2026-12-20", "18:00", "22:00")
+        s1, e1 = resolve_window(FUTURE_ISO, "18:00", "22:00")
         hs1, he1 = _hold_bounds(session, pkg, s1, e1)
         b = Booking(
             reference="FDP-CANC",
@@ -144,11 +146,11 @@ def test_setup_teardown_buffer_causes_conflict(client):
 
     with session_scope() as session:
         pkg = get_package(session, "major-concert-setup")  # exhausts M4 stock
-        s1, e1 = resolve_window("2026-12-20", "18:00", "22:00")
+        s1, e1 = resolve_window(FUTURE_ISO, "18:00", "22:00")
         hs1, he1 = _hold_bounds(session, pkg, s1, e1)
         _make_confirmed_booking(session, pkg, "FDP-BUF", s1, e1, hs1, he1)
 
         # 22:30-00:30 -> hold starts 21:45, overlaps first hold (until 22:45)
-        s2, e2 = resolve_window("2026-12-20", "22:30", "00:30")
+        s2, e2 = resolve_window(FUTURE_ISO, "22:30", "00:30")
         result = check_availability(session, package_id=pkg.id, start_at=s2, end_at=e2)
         assert result["available"] is False

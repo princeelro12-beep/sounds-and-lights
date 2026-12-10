@@ -1,0 +1,14 @@
+{% extends "customer/base.html" %}
+{% block title %}Messages{% endblock %}
+
+{% block portal_header %}
+<p class="text-white/60 text-sm">Your account</p>
+<h1 class="text-2xl sm:text-3xl font-bold">Messages</h1>
+{% endblock %}
+
+{% block portal %}
+{% set thread_api = '/api/customer/messages/' ~ conversation_id %}
+{% set thread_me = 'customer' %}
+{% set back_url = '/customer/messages' %}
+{% include "partials/thread.html" %}
+{% endblock %}

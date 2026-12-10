@@ -1,0 +1,223 @@
+{% extends "customer/base.html" %}
+{% from "partials/icons.html" import icon, category_icon %}
+{% from "partials/ui.html" import status_badge, payment_badge, date_tile %}
+{% block title %}My dashboard{% endblock %}
+
+{%- set first_name = (customer.full_name or customer.username).split(' ')[0] -%}
+{%- set h = local_now().hour -%}
+{%- set n_up = home.upcoming | length -%}
+
+{% block portal_header %}
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+  <div>
+    <p class="text-white/50 text-sm">{{ local_now() | date_long }}</p>
+    <h1 class="text-2xl sm:text-3xl font-bold mt-0.5">Good {{ 'morning' if h < 12 else 'afternoon' if h < 18 else 'evening' }}, {{ first_name }}</h1>
+    <p class="text-white/70 text-sm mt-1.5">
+      {% if n_up %}You have <strong class="text-white">{{ n_up }} upcoming event{{ '' if n_up == 1 else 's' }}</strong>{% if home.needs_attention %} and <a href="#todo" class="text-brand-300 font-semibold hover:underline">{{ home.needs_attention }} thing{{ '' if home.needs_attention == 1 else 's' }} to take care of</a>{% else %} — you're all set{% endif %}.
+      {% elif home.total %}No upcoming events right now. Ready to plan the next one?
+      {% else %}Welcome to {{ settings.app_name }}! Let's plan your first event.{% endif %}
+    </p>
+  </div>
+  <div class="flex gap-2 shrink-0">
+    <a href="/book" class="btn btn-primary">{{ icon('plus', 'w-4 h-4') }} Book an event</a>
+    <a href="/chat" class="btn btn-glass hidden sm:inline-flex">{{ icon('bot', 'w-4 h-4') }} Ask assistant</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block portal %}
+{% if not home.total %}
+{# ================================================================ first-time user #}
+<div class="space-y-6">
+  {% if home.actions %}{% include "customer/_todo.html" %}{% endif %}
+  <section class="card overflow-hidden">
+    <div class="stage p-6 sm:p-8">
+      <span class="badge badge--dark no-dot">Getting started</span>
+      <h2 class="text-2xl sm:text-3xl font-bold mt-3">Your event, sorted in three steps</h2>
+      <p class="text-white/70 mt-2 max-w-xl">Pick a setup, check your date in real time, and send a request. You'll see the full price before you commit — no payment needed to book.</p>
+    </div>
+    <ol class="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+      {% for n, ic, title, text, href, cta in [
+        (1, 'package', 'Choose a package', 'Bundles for weddings, parties, corporate events and concerts.', '/packages', 'Browse packages'),
+        (2, 'calendar', 'Check your date', 'See instantly if the equipment is free for your time.', '/book', 'Check availability'),
+        (3, 'check-circle', 'Send your request', 'We confirm quickly; a ' ~ deposit_percent ~ '% deposit locks it in.', '/book', 'Start booking'),
+      ] %}
+      <li class="p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center gap-3"><span class="icon-tile">{{ icon(ic) }}</span><span class="font-display text-3xl font-extrabold text-slate-200">{{ n }}</span></div>
+        <h3 class="font-bold mt-3">{{ title }}</h3>
+        <p class="text-sm text-slate-600 mt-1 flex-1">{{ text }}</p>
+        <a href="{{ href }}" class="link text-sm mt-3 inline-flex items-center gap-1">{{ cta }} {{ icon('arrow-right', 'w-4 h-4') }}</a>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% include "customer/_suggestions.html" %}
+  {% include "customer/_help.html" %}
+</div>
+
+{% else %}
+<div class="space-y-6">
+  {# ============================================================== next event hero #}
+  {% set nx = home.next_event %}
+  {% if nx %}
+  {% set st = nx.status | enum %}
+  {% set ps = nx.payment_status | enum %}
+  {% set paid_pct = ((nx.amount_paid / nx.total * 100) if nx.total else 0) | round | int %}
+  <article class="card overflow-hidden" aria-labelledby="next-title">
+    <div class="stage p-5 sm:p-6 grid md:grid-cols-[auto_minmax(0,1fr)] gap-5 md:gap-7 items-center">
+      <div class="flex md:flex-col items-center gap-4 md:gap-1 md:w-28 md:text-center">
+        <p class="font-display text-5xl sm:text-6xl font-extrabold text-gradient leading-none tabular">{{ 'Today' if home.next_days == 0 else home.next_days }}</p>
+        <p class="text-sm text-white/60">{% if home.next_days == 0 %}is the big day!{% elif home.next_days == 1 %}day to go{% else %}days to go{% endif %}</p>
+      </div>
+      <div class="min-w-0">
+        <p class="text-xs uppercase tracking-wider text-white/50 font-semibold">Your next event</p>
+        <h2 id="next-title" class="text-xl sm:text-2xl font-bold mt-1">{{ nx.package_name }}</h2>
+        <ul class="mt-3 grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-white/80">
+          <li class="flex gap-2 min-w-0">{{ icon('calendar', 'w-4 h-4 mt-0.5 text-brand-300 shrink-0') }}<span>{{ nx.event_date | date_long }}</span></li>
+          <li class="flex gap-2 min-w-0">{{ icon('clock', 'w-4 h-4 mt-0.5 text-brand-300 shrink-0') }}<span>{{ nx.start_time | time12 }} – {{ nx.end_time | time12 }}</span></li>
+          <li class="flex gap-2 min-w-0">{{ icon('map-pin', 'w-4 h-4 mt-0.5 text-brand-300 shrink-0') }}<span class="truncate">{{ nx.venue_name or nx.venue_address or 'Venue not set' }}</span></li>
+          <li class="flex gap-2 min-w-0">{{ icon('truck', 'w-4 h-4 mt-0.5 text-brand-300 shrink-0') }}<span>Crew arrives ~{{ nx.hold_start_at | local_time(nx.timezone) }}</span></li>
+        </ul>
+        <div class="flex flex-wrap items-center gap-2 mt-4">
+          <a href="/customer/booking/{{ nx.id }}" class="btn btn-primary btn-sm">View booking</a>
+          <a href="/customer/messages?booking={{ nx.id }}" class="btn btn-glass btn-sm">{{ icon('message', 'w-4 h-4') }} Message us</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+      <div class="p-5 sm:p-6">
+        <p class="text-sm font-semibold mb-4">Booking progress</p>
+        {% set steps = [
+          ('Requested', true),
+          ('Confirmed', st in ('confirmed', 'completed')),
+          ('Deposit paid', ps in ('deposit_paid', 'partial', 'paid')),
+          ('Fully paid', ps == 'paid'),
+        ] %}
+        <ol class="flex items-start">
+          {% for label, done in steps %}
+          {% set current = not done and (loop.first or steps[loop.index0 - 1][1]) %}
+          <li class="flex-1 flex flex-col items-center text-center relative">
+            {% if not loop.first %}<span class="absolute top-3.5 right-1/2 w-full h-0.5 {{ 'bg-brand-500' if done else 'bg-slate-200' }}" aria-hidden="true"></span>{% endif %}
+            <span class="relative z-10 w-7 h-7 rounded-full grid place-items-center border-2 {{ 'bg-brand-500 border-brand-500 text-ink' if done else ('bg-brand-50 border-brand-500 text-brand-700' if current else 'bg-white border-slate-300 text-slate-400') }}">
+              {% if done %}{{ icon('check', 'w-3.5 h-3.5') }}{% else %}<span class="text-xs font-bold">{{ loop.index }}</span>{% endif %}
+            </span>
+            <span class="text-xs mt-2 font-medium {{ 'text-slate-900' if done or current else 'text-slate-400' }}">{{ label }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+        {% if st == 'pending' %}<p class="text-xs text-slate-500 mt-4">We're reviewing your request{% if nx.hold_expires_at %} — equipment held until {{ nx.hold_expires_at | local_datetime(nx.timezone) }}{% endif %}.</p>{% endif %}
+      </div>
+      <div class="p-5 sm:p-6">
+        <div class="flex items-baseline justify-between gap-3">
+          <p class="text-sm font-semibold">Payment</p>
+          {{ payment_badge(nx.payment_status) }}
+        </div>
+        <p class="mt-3 text-sm text-slate-600"><span class="font-display text-xl font-bold text-slate-900 tabular">{{ nx.amount_paid | money }}</span> of {{ nx.total | money }} paid</p>
+        <div class="h-2 rounded-full bg-slate-100 overflow-hidden mt-2" role="progressbar" aria-valuenow="{{ paid_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Amount paid">
+          <div class="h-full rounded-full bg-brand-600" style="width: {{ paid_pct }}%"></div>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">
+          {% if ps == 'paid' %}Fully paid — thank you!
+          {% elif ps == 'unpaid' %}{{ nx.deposit_amount | money }} deposit confirms your booking.
+          {% else %}{{ nx.balance_due | money }} balance due before the event.{% endif %}
+          {% if ps != 'paid' %}<a href="/customer/payments" class="link">How to pay</a>{% endif %}
+        </p>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-4 pt-4 border-t border-slate-100 text-sm">
+          <span class="text-slate-500 inline-flex items-center gap-1.5">{{ icon('calendar', 'w-4 h-4') }} Add to calendar:</span>
+          <a href="{{ next_calendar_url }}" target="_blank" rel="noopener" class="link">Google</a>
+          <a href="/booking/{{ nx.reference }}/calendar.ics" class="link">Apple / Outlook</a>
+        </div>
+      </div>
+    </div>
+  </article>
+  {% endif %}
+
+  <div class="grid lg:grid-cols-3 gap-6 items-start">
+    {# side column first in the markup so "To do" leads on phones #}
+    <aside class="space-y-6 lg:col-start-3 lg:row-start-1">
+      {% include "customer/_todo.html" %}
+
+      {# ============================================================== messages (only when there is a thread; the help card covers "send a message") #}
+      {% if conversations %}
+      <section class="card" aria-labelledby="msg-title">
+        <div class="card-header">
+          <h2 id="msg-title" class="card-title flex items-center gap-2">Messages {% if home.unread_messages %}<span class="badge badge--amber no-dot">{{ home.unread_messages }} new</span>{% endif %}</h2>
+          <a href="/customer/messages" class="link text-sm">Open</a>
+        </div>
+        <ul class="divide-y divide-slate-100">
+          {% for c in conversations %}
+          <li><a href="/customer/messages/{{ c.id }}" class="block px-5 py-3 hover:bg-slate-50 {{ 'bg-amber-50/50' if c.unread_count else '' }}">
+            <p class="text-sm font-semibold truncate">{{ c.subject }}</p>
+            <p class="text-xs text-slate-500 truncate">{{ c.last_message_preview or '' }}</p>
+          </a></li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </aside>
+    <div class="space-y-6 lg:col-span-2 lg:row-start-1 min-w-0">
+      {# ============================================================== upcoming #}
+      <section class="card" aria-labelledby="up-title">
+        <div class="card-header">
+          <h2 id="up-title" class="card-title">Upcoming events</h2>
+          <a href="/customer/bookings?show=all" class="link text-sm">All bookings ({{ home.total }})</a>
+        </div>
+        {% if home.upcoming %}
+        <ul class="divide-y divide-slate-100">
+          {% for b in home.upcoming[:5] %}
+          {% set pct = ((b.amount_paid / b.total * 100) if b.total else 0) | round | int %}
+          <li>
+            <a href="/customer/booking/{{ b.id }}" class="flex items-center gap-4 px-5 py-4 hover:bg-slate-50 group">
+              {{ date_tile(b.event_date) }}
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="font-semibold truncate group-hover:text-brand-700">{{ b.package_name }}</p>
+                  {{ status_badge(b.status) }}
+                </div>
+                <p class="text-sm text-slate-500 truncate mt-0.5">{{ b.start_time | time12 }} – {{ b.end_time | time12 }}{% if b.venue_name %} · {{ b.venue_name }}{% endif %}</p>
+                <div class="flex items-center gap-3 mt-2 max-w-sm">
+                  <div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-brand-600" style="width: {{ pct }}%"></div></div>
+                  <span class="text-xs text-slate-500 whitespace-nowrap tabular">{{ b.amount_paid | money }} / {{ b.total | money }} paid</span>
+                </div>
+              </div>
+              {{ icon('chevron-right', 'w-4 h-4 text-slate-300 group-hover:text-slate-500 shrink-0') }}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="empty">
+          <div class="empty-icon">{{ icon('sparkles') }}</div>
+          <h3>No upcoming events</h3>
+          <p class="text-sm max-w-sm mx-auto">Planning something? Check availability and get an instant quote in two minutes.</p>
+          <a href="/book" class="btn btn-primary mt-5">Book an event {{ icon('arrow-right', 'w-4 h-4') }}</a>
+        </div>
+        {% endif %}
+      </section>
+
+    {# ============================================================== book again / ideas #}
+    {% if home.rebook %}
+    <section aria-labelledby="again-title">
+      <div class="mb-3"><h2 id="again-title" class="text-lg font-bold">Book again</h2><p class="text-sm text-slate-500">Loved a past setup? Reuse it with the same guests and extras.</p></div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        {% for b in home.rebook %}
+        <article class="card p-4 flex items-center gap-4">
+          <span class="icon-tile">{{ category_icon(b.package.category | enum, 'w-5 h-5') }}</span>
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold truncate">{{ b.package_name }}</p>
+            <p class="text-xs text-slate-500">Last booked {{ b.event_date.strftime('%b') }} {{ b.event_date.day }}, {{ b.event_date.year }}{% if b.guest_count %} · {{ b.guest_count }} guests{% endif %}</p>
+          </div>
+          <a href="/book?package={{ b.package.slug }}{% if b.guest_count %}&guests={{ b.guest_count }}{% endif %}{% if b.add_ons %}&addons={% for a in b.add_ons %}{{ a.equipment_id }}:{{ a.quantity }}{{ ',' if not loop.last }}{% endfor %}{% endif %}" class="btn btn-outline btn-sm shrink-0">Rebook</a>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+    {% if suggestions %}{% include "customer/_suggestions.html" %}{% endif %}
+    </div>
+  </div>
+  {% include "customer/_help.html" %}
+</div>
+{% endif %}
+{% endblock %}

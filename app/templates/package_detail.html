@@ -1,62 +1,185 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon, category_icon %}
+{% from "partials/ui.html" import pkg_visual, guests_range %}
+{% block title %}{{ package.name }}{% endblock %}
+{% set per_guest = (package.pricing_model | enum) == 'per_guest' %}
+
 {% block content %}
-<section class="py-10">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <a href="/packages" class="text-sm text-slate-500 hover:text-amber-600 mb-4 inline-block">← Back to packages</a>
-    <div class="grid lg:grid-cols-3 gap-8">
-      <div class="lg:col-span-2">
-        <h1 class="text-3xl font-bold mb-2">{{ package.name }}</h1>
-        <p class="text-slate-600 mb-6">{{ package.tagline }}</p>
-        <p class="text-slate-700 mb-6 leading-relaxed">{{ package.description }}</p>
-
-        <h3 class="text-xl font-bold mb-3">What's included</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
-          {% for item in package.items %}
-          <div class="flex items-center gap-3 bg-slate-50 p-3 rounded border border-slate-100">
-            <span class="text-slate-400">×{{ item.quantity }}</span>
-            <span>{{ item.equipment.name }}</span>
-            {% if item.equipment.brand %}<span class="text-xs text-slate-400">({{ item.equipment.brand }})</span>{% endif %}
-          </div>
-          {% endfor %}
-        </div>
-
-        <h3 class="text-xl font-bold mb-3">Pricing</h3>
-        <div class="bg-slate-50 p-4 rounded border border-slate-100 mb-6">
-          <div class="flex justify-between text-sm mb-1"><span class="text-slate-600">Package price</span><span class="font-medium">{{ "{:.2f}".format(package.base_price) }}</span></div>
-          {% if package.pricing_model == "per_guest" %}
-          <div class="flex justify-between text-sm mb-1"><span class="text-slate-600">Per guest (above {{ package.min_guests }})</span><span class="font-medium">{{ "{:.2f}".format(package.per_guest_price) }}</span></div>
-          {% endif %}
-          <div class="flex justify-between text-sm mb-1"><span class="text-slate-600">Delivery from</span><span class="font-medium">{{ "{:.2f}".format(package.delivery_base_fee) }}</span></div>
-          <div class="flex justify-between text-sm font-bold mt-2 pt-2 border-t border-slate-200"><span>Estimated total</span><span id="pkg-price" class="text-amber-700">{{ "{:.2f}".format(package.base_price) }}</span></div>
-        </div>
-
-        <h3 class="text-xl font-bold mb-3">Add equipment</h3>
-        <div id="addon-list" class="space-y-3 mb-8"></div>
-        <p class="text-xs text-slate-500 mb-6">Add-ons are priced per unit and added to your quote.</p>
-
-        <div class="bg-amber-50 border border-amber-200 rounded-xl p-5">
-          <h3 class="font-bold text-amber-800 mb-2">Ready to book?</h3>
-          <p class="text-amber-700 text-sm mb-4">Check availability and reserve your date in under two minutes.</p>
-          <a href="/book?package={{ package.slug }}" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg text-center block transition">Book this package</a>
+<section class="stage">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-10">
+    <nav class="text-sm text-white/60 flex items-center gap-1.5" aria-label="Breadcrumb">
+      <a href="/packages" class="hover:text-white">Packages</a>{{ icon('chevron-right', 'w-4 h-4') }}<span class="text-white/90">{{ package.name }}</span>
+    </nav>
+    <div class="mt-6 grid lg:grid-cols-12 gap-8 items-center">
+      <div class="lg:col-span-7">
+        <span class="badge badge--dark no-dot capitalize gap-1.5">{{ category_icon(package.category | enum, 'w-3.5 h-3.5') }} {{ package.category | category_label }}</span>
+        <h1 class="text-3xl sm:text-5xl font-extrabold mt-3">{{ package.name }}</h1>
+        {% if package.tagline %}<p class="text-lg text-white/70 mt-3">{{ package.tagline }}</p>{% endif %}
+        <div class="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm text-white/80">
+          <span class="inline-flex items-center gap-2">{{ icon('users', 'w-4 h-4 text-brand-300') }} {{ guests_range(package) }}</span>
+          <span class="inline-flex items-center gap-2">{{ icon('boxes', 'w-4 h-4 text-brand-300') }} {{ package.items | length }} pieces of equipment</span>
+          <span class="inline-flex items-center gap-2">{{ icon('clock', 'w-4 h-4 text-brand-300') }} {{ package.setup_minutes }} min setup · {{ package.teardown_minutes }} min teardown</span>
         </div>
       </div>
-
-      <div class="lg:col-span-1">
-        <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm sticky top-24">
-          <h3 class="font-bold text-lg mb-4">Package summary</h3>
-          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Category</span><span class="font-medium text-slate-900">{{ package.category }}</span></div>
-          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Pricing</span><span class="font-medium text-slate-900">{{ package.pricing_model }}</span></div>
-          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Guests</span><span class="font-medium text-slate-900">{{ package.min_guests }}-{{ package.max_guests or "unlimited" }}</span></div>
-          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Setup</span><span class="font-medium text-slate-900">{{ package.setup_minutes }} min</span></div>
-          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Teardown</span><span class="font-medium text-slate-900">{{ package.teardown_minutes }} min</span></div>
-          <div class="mt-4 pt-4 border-t border-slate-100">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold {% if package.is_featured %}bg-amber-100 text-amber-800{% else %}bg-slate-100 text-slate-600{% endif %}">
-              {% if package.is_featured %}★ Featured{% else %}Standard{% endif %}
-            </span>
-          </div>
-        </div>
-      </div>
+      <div class="lg:col-span-5 rounded-3xl overflow-hidden border border-white/10">{{ pkg_visual(package, '!aspect-[16/10]') }}</div>
     </div>
   </div>
 </section>
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid lg:grid-cols-12 gap-8 items-start">
+  <div class="lg:col-span-7 space-y-8">
+    {% if package.description %}
+    <div>
+      <h2 class="text-xl font-bold mb-3">About this package</h2>
+      <p class="text-slate-700 leading-relaxed">{{ package.description }}</p>
+    </div>
+    {% endif %}
+
+    <div>
+      <h2 class="text-xl font-bold mb-4">What's included</h2>
+      <ul class="grid sm:grid-cols-2 gap-3">
+        {% for item in package.items %}
+        <li class="card p-4 flex gap-3">
+          <span class="icon-tile !w-10 !h-10 font-display font-bold text-sm">{{ item.quantity }}×</span>
+          <div class="min-w-0">
+            <p class="font-semibold leading-snug">{{ item.equipment.name }}</p>
+            <p class="text-xs text-slate-500 mt-0.5">{{ [item.equipment.brand, item.equipment.model_name] | select | join(' · ') or (item.equipment.category | enum | replace('_', ' ') | title) }}</p>
+            {% if item.note %}<p class="text-xs text-slate-500 mt-1">{{ item.note }}</p>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card card-pad">
+      <h2 class="font-bold text-lg mb-3">Always included</h2>
+      <ul class="grid sm:grid-cols-2 gap-3 text-sm text-slate-700">
+        {% for t in ['Delivery and pickup', 'Professional setup & teardown', 'Cables, stands and power distribution', 'Sound check before your event'] %}
+        <li class="flex gap-2">{{ icon('check-circle', 'w-5 h-5 text-emerald-600 shrink-0') }} {{ t }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {% if others %}
+    <div>
+      <h2 class="text-xl font-bold mb-4">You might also like</h2>
+      <div class="grid sm:grid-cols-3 gap-4">
+        {% for o in others %}
+        <a href="/packages/{{ o.slug }}" class="card card-hover p-4 block">
+          <span class="text-brand-600">{{ category_icon(o.category | enum, 'w-5 h-5') }}</span>
+          <p class="font-semibold mt-2">{{ o.name }}</p>
+          <p class="text-sm text-slate-500">from {{ o.base_price | money }}</p>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- quote calculator -->
+  <aside class="lg:col-span-5 lg:sticky lg:top-24">
+    <div class="card overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-100">
+        <p class="text-sm text-slate-500">Starting at</p>
+        <p class="font-display text-3xl font-bold tabular">{{ package.base_price | money }}</p>
+        {% if per_guest %}<p class="text-sm text-slate-500 mt-1">plus {{ package.per_guest_price | money }} per guest above {{ package.min_guests }}</p>{% endif %}
+      </div>
+      <form id="calc" class="p-5 sm:p-6 space-y-5" novalidate>
+        <div>
+          <label class="label" for="calc-guests">Number of guests</label>
+          <input id="calc-guests" name="guest_count" type="number" inputmode="numeric" class="input"
+                 min="{{ package.min_guests or 1 }}" {% if package.max_guests %}max="{{ package.max_guests }}"{% endif %}
+                 value="{{ package.min_guests or 50 }}">
+          <p class="hint">This package suits {{ guests_range(package) }}.</p>
+        </div>
+
+        {% if addons %}
+        <div>
+          <p class="label">Extras <span class="opt">(optional)</span></p>
+          <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {% for a in addons %}
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
+              <div class="min-w-0">
+                <p class="text-sm font-semibold truncate">{{ a.name }}</p>
+                <p class="text-xs text-slate-500">{{ a.addon_price | money }} each</p>
+              </div>
+              <div class="qty" data-addon="{{ a.id }}">
+                <button type="button" data-step="-1" aria-label="Fewer {{ a.name }}">−</button>
+                <input type="number" min="0" max="{{ [a.stock_quantity, 50] | min }}" value="0" aria-label="{{ a.name }} quantity">
+                <button type="button" data-step="1" aria-label="More {{ a.name }}">+</button>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="rounded-2xl bg-slate-50 p-4" aria-live="polite">
+          <div id="calc-lines" class="text-sm"></div>
+          <div class="price-total"><span>Estimated total</span><span id="calc-total" class="tabular">—</span></div>
+          <p id="calc-deposit" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+
+        <a id="calc-book" href="/book?package={{ package.slug }}" class="btn btn-primary btn-lg btn-block">Check dates &amp; book {{ icon('arrow-right', 'w-4 h-4') }}</a>
+        <p class="text-xs text-slate-500 text-center">No payment now — we confirm availability first.</p>
+      </form>
+    </div>
+  </aside>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const slug = {{ package.slug | tojson }};
+  const form = document.getElementById("calc");
+  const guests = document.getElementById("calc-guests");
+  const linesEl = document.getElementById("calc-lines");
+  const totalEl = document.getElementById("calc-total");
+  const depositEl = document.getElementById("calc-deposit");
+  const bookLink = document.getElementById("calc-book");
+
+  function addons() {
+    return FD.$$("[data-addon]", form)
+      .map(q => ({ equipment_id: Number(q.dataset.addon), quantity: Number(q.querySelector("input").value) || 0 }))
+      .filter(a => a.quantity > 0);
+  }
+
+  FD.$$("[data-addon]", form).forEach(q => {
+    const input = q.querySelector("input");
+    q.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
+      const max = Number(input.max) || 50;
+      input.value = Math.min(max, Math.max(0, (Number(input.value) || 0) + Number(b.dataset.step)));
+      refresh();
+    }));
+    input.addEventListener("input", () => refresh());
+  });
+  guests.addEventListener("input", () => refresh());
+
+  const refresh = FD.debounce(async () => {
+    const g = Number(guests.value) || null;
+    const a = addons();
+    const params = new URLSearchParams({ package: slug });
+    if (g) params.set("guests", g);
+    if (a.length) params.set("addons", a.map(x => `${x.equipment_id}:${x.quantity}`).join(","));
+    bookLink.href = `/book?${params}`;
+    try {
+      const q = await FD.api("/api/bookings/quote", { method: "POST", body: { package_slug: slug, guest_count: g, add_ons: a } });
+      const line = (label, v) => `<div class="price-line"><span>${label}</span><span>${FD.money(v)}</span></div>`;
+      linesEl.innerHTML = line("Package", q.package_price)
+        + (q.extras_total > 0 ? line("Extras", q.extras_total) : "")
+        + (q.technician_total > 0 ? line("Technician", q.technician_total) : "")
+        + (q.delivery_fee > 0 ? line("Delivery", q.delivery_fee) : "")
+        + line(`Tax (${Math.round(q.tax_rate * 1000) / 10}%)`, q.tax_amount);
+      totalEl.textContent = FD.money(q.total);
+      depositEl.textContent = `${FD.money(q.deposit_amount)} deposit confirms your booking`;
+    } catch (err) {
+      linesEl.innerHTML = `<p class="text-sm text-red-600">${FD.escapeHtml(err.message)}</p>`;
+      totalEl.textContent = "—";
+      depositEl.textContent = "";
+    }
+  }, 200);
+  refresh();
+});
+</script>
 {% endblock %}

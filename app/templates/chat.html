@@ -1,41 +1,46 @@
 {% extends "base.html" %}
-{% block content %}
-<section class="py-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-  <div class="flex items-center justify-between mb-6">
-    <div>
-      <h1 class="text-2xl font-bold">Booking assistant</h1>
-      <p class="text-slate-600">Ask about pricing, packages, availability, or start a booking right here.</p>
-    </div>
-    <div class="flex gap-2">
-      <a href="/packages" class="text-sm text-slate-600 hover:text-amber-600">Browse packages</a>
-      <a href="/book" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium text-sm">Book now</a>
-    </div>
-  </div>
+{% from "partials/icons.html" import icon %}
+{% block title %}Booking assistant{% endblock %}
+{% block chat_fab %}{% endblock %}
+{% block footer %}{% endblock %}
 
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm h-[600px] flex flex-col">
-    <div class="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-      <span class="font-semibold text-slate-900">Force Dynamic Pro Assistant</span>
-      <span class="text-xs text-slate-500">Rule-based + AI fallback</span>
+{% block content %}
+<section class="max-w-4xl mx-auto px-0 sm:px-6 lg:px-8 sm:py-8">
+  <div class="card !rounded-none sm:!rounded-[var(--radius)] flex flex-col overflow-hidden h-[calc(100dvh-4rem)] sm:h-[min(48rem,calc(100dvh-8rem))]">
+    <!-- header -->
+    <div class="stage px-4 sm:px-5 py-3.5 flex items-center gap-3">
+      <span class="relative icon-tile !bg-white/10 !text-brand-300">{{ icon('bot') }}<span class="glow-dot absolute -bottom-0.5 -right-0.5"></span></span>
+      <div class="flex-1 min-w-0">
+        <h1 class="font-bold leading-tight">{{ settings.app_name }} assistant</h1>
+        <p id="chat-engine" class="text-xs text-white/60">Online · answers instantly · can check dates &amp; prices</p>
+      </div>
+      <button type="button" id="chat-reset" class="btn btn-glass btn-sm" title="Start a new conversation">{{ icon('refresh', 'w-4 h-4') }}<span class="hidden sm:inline">New chat</span></button>
     </div>
-    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-hide">
-      <div class="flex gap-3">
-        <div class="w-8 h-8 rounded-full bg-amber-100 flex shrink-0 items-center justify-center text-amber-700 text-xs font-bold">FDP</div>
-        <div class="bg-slate-100 p-3 rounded-lg rounded-tr-none text-sm text-slate-700 max-w-[80%]">
-          Hi! I'm the Force Dynamic Pro assistant. I can check availability, build quotes, and help you book sound and lighting. What are you planning?
-        </div>
+
+    <!-- messages -->
+    <div id="chat-log" class="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4 bg-white" aria-live="polite" aria-label="Conversation">
+      <div class="flex gap-2.5">
+        <span class="avatar !w-8 !h-8 !bg-ink !text-brand-300 shrink-0">{{ icon('bot', 'w-4 h-4') }}</span>
+        <div class="bubble bubble-bot">Hi! 👋 I can help you pick a package, check if your date is free, give you a quote, or book your event right here.
+
+What are you planning?</div>
       </div>
     </div>
-    <div class="p-4 border-t border-slate-200 bg-white">
-      <div class="flex gap-2">
-        <input id="chat-input" type="text" placeholder="Type a message…" class="flex-1 border border-slate-300 rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-amber-500 outline-none">
-        <button id="chat-send" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed">Send</button>
-      </div>
-      <div id="chat-suggestions" class="mt-3 flex flex-wrap gap-2"></div>
+
+    <!-- input -->
+    <div class="border-t border-slate-200 bg-slate-50/80 px-3 sm:px-5 pt-3" style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom))">
+      <div id="chat-suggestions" class="scroll-x flex gap-2 pb-3"></div>
+      <form id="chat-form" class="flex gap-2 items-end">
+        <label for="chat-input" class="sr-only">Type your message</label>
+        <textarea id="chat-input" rows="1" maxlength="1500" class="textarea !min-h-[2.75rem] !py-2.5 resize-none max-h-40" placeholder="e.g. Is the wedding package free on Feb 14 from 5pm to 11pm?"></textarea>
+        <button type="submit" id="chat-send" class="btn btn-primary btn-icon !w-11 !h-11 shrink-0" aria-label="Send message">{{ icon('send', 'w-5 h-5') }}</button>
+      </form>
+      <p class="text-[11px] text-slate-400 mt-2 text-center">Prefer a human? Call <a class="underline" href="tel:{{ settings.contact_phone | replace(' ', '') }}">{{ settings.contact_phone }}</a> or <a href="/book" class="underline">book online</a>.</p>
     </div>
   </div>
 </section>
 {% endblock %}
 
 {% block extra_js %}
-<script src="/static/js/chat.js" defer></script>
+<script src="/static/js/chat.js?v={{ static_version }}" defer></script>
 {% endblock %}

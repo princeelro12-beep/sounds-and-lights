@@ -1,0 +1,55 @@
+{% extends "customer/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/ui.html" import status_badge, payment_badge, date_tile, empty_state %}
+{% block title %}My bookings{% endblock %}
+
+{% block portal_header %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div><p class="text-white/60 text-sm">Your account</p><h1 class="text-2xl sm:text-3xl font-bold">My bookings</h1></div>
+  <a href="/book" class="btn btn-primary btn-sm lg:hidden">{{ icon('plus', 'w-4 h-4') }} New booking</a>
+</div>
+{% endblock %}
+
+{% block portal %}
+<div class="card">
+  <div class="p-3 border-b border-slate-100 scroll-x flex gap-2" role="tablist" aria-label="Filter bookings">
+    {% for key, label in filters.items() %}
+    <a href="?show={{ key }}" class="chip" role="tab" {% if key == current %}aria-current="page" aria-selected="true"{% endif %}>{{ label }} <span class="count">{{ counts[key] }}</span></a>
+    {% endfor %}
+  </div>
+
+  {% if bookings %}
+  <ul class="divide-y divide-slate-100">
+    {% for b in bookings %}
+    <li class="p-4 sm:p-5 flex flex-col sm:flex-row gap-4 sm:items-center">
+      <div class="flex items-center gap-4 flex-1 min-w-0">
+        {{ date_tile(b.event_date) }}
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="/customer/booking/{{ b.id }}" class="font-semibold hover:text-brand-600">{{ b.package_name }}</a>
+            <span class="text-xs font-mono text-slate-400">{{ b.reference }}</span>
+          </div>
+          <p class="text-sm text-slate-500 mt-0.5">{{ b.event_date | date_long }} · {{ b.start_time | time12 }} – {{ b.end_time | time12 }}</p>
+          {% if b.venue_name or b.venue_address %}<p class="text-sm text-slate-500 truncate">{{ icon('map-pin', 'w-3.5 h-3.5 inline -mt-0.5') }} {{ b.venue_name or b.venue_address }}</p>{% endif %}
+          <div class="flex flex-wrap gap-2 mt-2">{{ status_badge(b.status) }} {% if (b.status | enum) not in ('cancelled', 'rejected') %}{{ payment_badge(b.payment_status) }}{% endif %}</div>
+        </div>
+      </div>
+      <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 sm:text-right">
+        <div>
+          <p class="font-display font-bold text-lg tabular">{{ b.total | money }}</p>
+          {% if b.balance_due > 0 and (b.status | enum) in ('pending', 'confirmed') %}<p class="text-xs text-slate-500">{{ b.balance_due | money }} due</p>{% endif %}
+        </div>
+        <a href="/customer/booking/{{ b.id }}" class="btn btn-outline btn-sm">View details</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    {% if current == 'upcoming' %}
+    {{ empty_state('No upcoming bookings', 'Ready to plan something? Check availability and get an instant quote.', 'calendar', '/book', 'Book an event') }}
+    {% else %}
+    {{ empty_state('Nothing here', 'No bookings match this filter.', 'list') }}
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

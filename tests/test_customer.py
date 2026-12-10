@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from helpers import FUTURE_DATE
+
+from datetime import datetime, time
 
 from sqlalchemy import select
 
@@ -155,7 +157,7 @@ def test_list_my_bookings_linked(client):
                 package_id=package.id,
                 package_name=package.name,
                 package_price=package.base_price,
-                event_date=date(2026, 12, 20),
+                event_date=FUTURE_DATE,
                 start_time=time(18, 0),
                 end_time=time(22, 0),
                 timezone="America/New_York",

@@ -1,230 +1,176 @@
-{% extends "base.html" %}
+{% extends "admin/base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Packages{% endblock %}
+{% set categories = ['acoustic','wedding','concert','dj','corporate','party','festival'] %}
+{% block header_actions %}<button type="button" class="btn btn-primary btn-sm" id="add-pkg">{{ icon('plus', 'w-4 h-4') }}<span class="hidden sm:inline">New package</span></button>{% endblock %}
+
 {% block content %}
-<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-  <div class="flex items-center justify-between mb-8">
-    <div>
-      <h1 class="text-2xl font-bold">Packages</h1>
-      <p class="text-slate-600">Manage rental packages and their components.</p>
-    </div>
-    <a href="#" onclick="openPackageModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium text-sm flex items-center gap-2">&#10013; Add package</a>
-  </div>
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+  <p class="text-sm text-slate-600">Packages are what customers book. Each one reserves its listed equipment for the event plus setup &amp; teardown.</p>
+  <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="show-inactive" class="checkbox"> Show hidden packages</label>
+</div>
+<div id="grid" class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3"></div>
 
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
-          <tr>
-            <th class="px-4 py-3 font-medium">Name</th>
-            <th class="px-4 py-3 font-medium">Category</th>
-            <th class="px-4 py-3 font-medium text-right">Price</th>
-            <th class="px-4 py-3 font-medium text-right">Guests</th>
-            <th class="px-4 py-3 font-medium text-center">Featured</th>
-            <th class="px-4 py-3 font-medium text-center">Active</th>
-            <th class="px-4 py-3 font-medium text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="pkg-table" class="divide-y divide-slate-100"></tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
-<div id="package-modal" class="fixed inset-0 z-50 hidden" aria-modal="true">
-  <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closePackageModal()"></div>
-  <div class="fixed inset-0 z-50 overflow-y-auto">
-    <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-      <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
-        <div class="bg-white px-4 pb-4 pt-5 sm:p-6">
-          <h3 class="text-lg font-medium text-slate-900" id="pkg-modal-title">Add package</h3>
-          <form id="package-form" class="mt-4 space-y-4">
-            <input type="hidden" id="pkg-edit-id">
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Name</label>
-                <input type="text" id="pkg-name" required class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Slug</label>
-                <input type="text" id="pkg-slug" required class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Category</label>
-                <select id="pkg-category" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-                  <option value="acoustic">Acoustic</option><option value="wedding">Wedding</option>
-                  <option value="concert">Concert</option><option value="dj">DJ</option>
-                  <option value="corporate">Corporate</option><option value="party">Party</option>
-                  <option value="festival">Festival</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Pricing model</label>
-                <select id="pkg-pricing" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none" onchange="togglePerGuest()">
-                  <option value="flat">Flat</option><option value="per_guest">Per guest</option>
-                </select>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Base price</label>
-                <input type="number" id="pkg-base-price" step="0.01" value="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-              <div id="pkg-per-guest-wrap" class="hidden">
-                <label class="block text-sm font-medium text-slate-700">Per-guest price</label>
-                <input type="number" id="pkg-per-guest-price" step="0.01" value="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Min guests</label>
-                <input type="number" id="pkg-min-guests" value="0" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Max guests</label>
-                <input type="number" id="pkg-max-guests" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Setup minutes</label>
-                <input type="number" id="pkg-setup" value="60" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-slate-700">Teardown minutes</label>
-                <input type="number" id="pkg-teardown" value="60" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
-              </div>
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-slate-700">Description</label>
-              <textarea id="pkg-description" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none" rows="2"></textarea>
-            </div>
-            <div class="border-t pt-4">
-              <label class="block text-sm font-medium text-slate-700 mb-2">Components (equipment × qty)</label>
-              <div id="pkg-components" class="space-y-2"></div>
-              <button type="button" onclick="addComponentRow()" class="text-xs text-amber-600 hover:underline">+ Add component</button>
-            </div>
-            <div class="flex justify-end gap-2 pt-4">
-              <button type="button" onclick="closePackageModal()" class="text-slate-600 hover:text-slate-900 px-3 py-2 rounded text-sm">Cancel</button>
-              <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded text-sm font-medium">Save</button>
-            </div>
-          </form>
-        </div>
+<div id="pkg-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="pkg-title" hidden>
+  <div class="modal-backdrop" data-modal-close></div>
+  <form id="pkg-form" class="modal-panel modal-lg" novalidate>
+    <div class="modal-head"><h2 id="pkg-title" class="text-lg font-bold">New package</h2><button type="button" class="btn btn-ghost btn-icon" data-modal-close aria-label="Close">{{ icon('x') }}</button></div>
+    <div class="modal-body space-y-5">
+      <div data-form-error class="alert alert-danger" hidden></div>
+      <fieldset class="grid sm:grid-cols-2 gap-4">
+        <legend class="font-semibold text-sm mb-2 sm:col-span-2">Basics</legend>
+        <div class="sm:col-span-2"><label class="label" for="p-name">Package name</label><input id="p-name" name="name" class="input" required maxlength="160"></div>
+        <div class="sm:col-span-2"><label class="label" for="p-tagline">Tagline <span class="opt">(one line shown on cards)</span></label><input id="p-tagline" name="tagline" class="input" maxlength="255"></div>
+        <div class="sm:col-span-2"><label class="label" for="p-desc">Description</label><textarea id="p-desc" name="description" class="textarea !min-h-[5rem]" rows="3"></textarea></div>
+        <div><label class="label" for="p-cat">Event category</label><select id="p-cat" name="category" class="select">{% for c in categories %}<option value="{{ c }}">{{ c | category_label }}</option>{% endfor %}</select></div>
+        <div><label class="label" for="p-sort">Display order</label><input id="p-sort" name="sort_order" type="number" min="0" class="input" value="0"><p class="hint">Lower numbers appear first.</p></div>
+      </fieldset>
+      <fieldset class="grid sm:grid-cols-2 gap-4">
+        <legend class="font-semibold text-sm mb-2 sm:col-span-2">Pricing &amp; capacity</legend>
+        <div><label class="label" for="p-model">Pricing</label><select id="p-model" name="pricing_model" class="select"><option value="flat">Flat price</option><option value="per_guest">Base + per guest</option></select></div>
+        <div><label class="label" for="p-base">Base price</label><input id="p-base" name="base_price" type="number" step="0.01" min="0" class="input" required></div>
+        <div data-per-guest><label class="label" for="p-pg">Price per extra guest</label><input id="p-pg" name="per_guest_price" type="number" step="0.01" min="0" class="input" value="0"><p class="hint">Charged for each guest above the minimum.</p></div>
+        <div><label class="label" for="p-del">Delivery fee</label><input id="p-del" name="delivery_base_fee" type="number" step="0.01" min="0" class="input" value="0"></div>
+        <div><label class="label" for="p-min">Min guests</label><input id="p-min" name="min_guests" type="number" min="0" class="input" value="0"></div>
+        <div><label class="label" for="p-max">Max guests <span class="opt">(blank = no limit)</span></label><input id="p-max" name="max_guests" type="number" min="1" class="input"></div>
+        <div><label class="label" for="p-setup">Setup time (minutes)</label><input id="p-setup" name="setup_minutes" type="number" min="0" class="input" value="60"></div>
+        <div><label class="label" for="p-tear">Teardown time (minutes)</label><input id="p-tear" name="teardown_minutes" type="number" min="0" class="input" value="60"></div>
+      </fieldset>
+      <fieldset>
+        <legend class="font-semibold text-sm mb-2">Equipment included</legend>
+        <div id="components" class="space-y-2"></div>
+        <button type="button" id="add-comp" class="btn btn-outline btn-sm mt-3">{{ icon('plus', 'w-4 h-4') }} Add equipment</button>
+      </fieldset>
+      <div class="flex flex-wrap gap-6 text-sm">
+        <label class="flex items-center gap-2"><input type="checkbox" name="is_featured" class="checkbox"> Feature on home page</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="is_active" class="checkbox" checked> Visible to customers</label>
       </div>
     </div>
-  </div>
-</section>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-modal-close>Cancel</button><button type="submit" class="btn btn-primary">Save package</button></div>
+  </form>
+</div>
+{% endblock %}
 
+{% block extra_js %}
 <script>
-let packages = [];
-let componentRows = [];
-async function loadPackages() {
-  packages = await window.apiFetch("/api/admin/packages");
-  renderPackages();
-}
-function renderPackages() {
-  const tbody = document.getElementById("pkg-table");
-  tbody.innerHTML = packages.map(p => `
-    <tr class="hover:bg-slate-50">
-      <td class="px-4 py-3"><div class="font-medium text-slate-900">${escapeHtml(p.name)}</div><div class="text-xs text-slate-500">${escapeHtml(p.description || "").slice(0, 80)}</div></td>
-      <td class="px-4 py-3"><span class="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">${p.category}</span></td>
-      <td class="px-4 py-3 text-right text-slate-600">${window.formatMoney(p.base_price)}${p.pricing_model === "per_guest" ? " +/" : ""}</td>
-      <td class="px-4 py-3 text-right">${p.min_guests} - ${p.max_guests || "\u221e"}</td>
-      <td class="px-4 py-3 text-center"><span class="badge ${p.is_featured ? "badge--confirmed" : "badge--rejected"}">${p.is_featured ? "\u2605" : "-"}</span></td>
-      <td class="px-4 py-3 text-center"><span class="badge ${p.is_active ? "badge--confirmed" : "badge--rejected"}">${p.is_active ? "Active" : "Inactive"}</span></td>
-      <td class="px-4 py-3 text-right">
-        <button onclick="editPackage(${p.id})" class="text-slate-600 hover:text-amber-600 text-sm">Edit</button>
-        <button onclick="togglePackage(${p.id}, ${!p.is_active})" class="text-slate-600 hover:text-slate-900 text-sm ml-2">${p.is_active ? "Archive" : "Restore"}</button>
-      </td>
-    </tr>
-  `).join("");
-}
-function togglePerGuest() {
-  const wrap = document.getElementById("pkg-per-guest-wrap");
-  wrap.classList.toggle("hidden", document.getElementById("pkg-pricing").value !== "per_guest");
-}
-let nextCompId = 0;
-function addComponentRow(equipmentId = "", quantity = 1) {
-  const id = "comp-" + nextCompId++;
-  componentRows.push({ id, equipmentId, quantity });
-  renderComponents();
-}
-function renderComponents() {
-  const box = document.getElementById("pkg-components");
-  box.innerHTML = componentRows.map(r => `
-    <div class="flex gap-2 items-center bg-slate-50 p-2 rounded border border-slate-200">
-      <input type="text" placeholder="equipment id" value="${r.equipmentId}" class="w-24 border border-slate-300 rounded px-2 py-1 text-sm" onchange="updateComp('${r.id}', 'equipmentId', this.value)">
-      <input type="number" value="${r.quantity}" min="1" class="w-16 border border-slate-300 rounded px-2 py-1 text-sm" onchange="updateComp('${r.id}', 'quantity', Number(this.value))">
-      <button type="button" onclick="removeComp('${r.id}')" class="text-slate-400 hover:text-red-600">&times;</button>
-    </div>
-  `).join("");
-}
-function updateComp(id, field, value) { const r = componentRows.find(x => x.id === id); r[field] = value; }
-function removeComp(id) { componentRows = componentRows.filter(x => x.id !== id); renderComponents(); }
+document.addEventListener("DOMContentLoaded", () => {
+  const grid = document.getElementById("grid");
+  const form = document.getElementById("pkg-form");
+  const comps = document.getElementById("components");
+  const showInactive = document.getElementById("show-inactive");
+  let packages = [], equipment = [], editing = null;
+  const CAT = { dj: "DJ" };
 
-function openPackageModal(id = null) {
-  document.getElementById("pkg-edit-id").value = id || "";
-  document.getElementById("package-form").reset();
-  document.getElementById("pkg-modal-title").textContent = id ? "Edit package" : "Add package";
-  componentRows = []; renderComponents();
-  togglePerGuest();
-  if (id) {
-    const p = packages.find(x => x.id === id);
-    document.getElementById("pkg-name").value = p.name;
-    document.getElementById("pkg-slug").value = p.slug;
-    document.getElementById("pkg-category").value = p.category;
-    document.getElementById("pkg-pricing").value = p.pricing_model;
-    document.getElementById("pkg-base-price").value = p.base_price;
-    document.getElementById("pkg-per-guest-price").value = p.per_guest_price;
-    document.getElementById("pkg-min-guests").value = p.min_guests;
-    document.getElementById("pkg-max-guests").value = p.max_guests || "";
-    document.getElementById("pkg-setup").value = p.setup_minutes;
-    document.getElementById("pkg-teardown").value = p.teardown_minutes;
-    document.getElementById("pkg-description").value = p.description || "";
-    componentRows = (p.items || []).map(it => ({ id: "comp-" + nextCompId++, equipmentId: it.equipment_id, quantity: it.quantity }));
-    renderComponents();
-    togglePerGuest();
+  async function load() {
+    grid.innerHTML = Array.from({ length: 4 }, () => `<div class="card p-5"><div class="skeleton h-5 w-1/2 mb-3"></div><div class="skeleton h-4 w-3/4 mb-2"></div><div class="skeleton h-4 w-2/3"></div></div>`).join("");
+    try {
+      [packages, equipment] = await Promise.all([FD.api("/api/admin/packages"), FD.api("/api/admin/inventory")]);
+      render();
+    } catch (err) { grid.innerHTML = `<div class="alert alert-danger">${FD.icon("alert")}<div>${FD.escapeHtml(err.message)}</div></div>`; }
   }
-  document.getElementById("package-modal").classList.remove("hidden");
-}
-function closePackageModal() { document.getElementById("package-modal").classList.add("hidden"); }
-function editPackage(id) { openPackageModal(id); }
-async function togglePackage(id, active) {
-  try {
-    await window.apiFetch(`/api/admin/packages/${id}`, { method: "PATCH", body: { is_active: active } });
-    loadPackages();
-  } catch (e) { alert("Failed: " + e.message); }
-}
-document.getElementById("package-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const id = document.getElementById("pkg-edit-id").value;
-  const items = componentRows.map(r => ({ equipment_id: Number(r.equipmentId), quantity: Number(r.quantity), note: null }));
-  const body = {
-    name: document.getElementById("pkg-name").value,
-    slug: document.getElementById("pkg-slug").value,
-    tagline: "",
-    description: document.getElementById("pkg-description").value,
-    category: document.getElementById("pkg-category").value,
-    pricing_model: document.getElementById("pkg-pricing").value,
-    base_price: Number(document.getElementById("pkg-base-price").value),
-    per_guest_price: Number(document.getElementById("pkg-per-guest-price").value || 0),
-    min_guests: Number(document.getElementById("pkg-min-guests").value),
-    max_guests: document.getElementById("pkg-max-guests").value ? Number(document.getElementById("pkg-max-guests").value) : null,
-    setup_minutes: Number(document.getElementById("pkg-setup").value),
-    teardown_minutes: Number(document.getElementById("pkg-teardown").value),
-    is_featured: false,
-    is_active: true,
-    sort_order: 0,
-    items,
-  };
-  try {
-    if (id) await window.apiFetch(`/api/admin/packages/${id}`, { method: "PATCH", body });
-    else await window.apiFetch("/api/admin/packages", { method: "POST", body });
-    closePackageModal();
-    loadPackages();
-  } catch (e) { alert("Failed: " + e.message); }
-});
 
-loadPackages();
+  function render() {
+    const list = packages.filter(p => p.is_active || showInactive.checked);
+    grid.innerHTML = list.map(p => `
+      <article class="card p-5 flex flex-col ${p.is_active ? "" : "opacity-70"}">
+        <div class="flex items-start justify-between gap-3">
+          <div><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">${CAT[p.category] || FD.titleCase(p.category)}</p>
+            <h3 class="text-lg font-bold">${FD.escapeHtml(p.name)}</h3></div>
+          <div class="flex gap-1.5 flex-wrap justify-end">${p.is_featured ? `<span class="badge badge--amber no-dot">Featured</span>` : ""}
+            <span class="badge ${p.is_active ? "badge--confirmed" : "badge--cancelled"}">${p.is_active ? "Visible" : "Hidden"}</span></div>
+        </div>
+        <p class="text-sm text-slate-600 mt-1 line-clamp-2">${FD.escapeHtml(p.tagline || p.description || "")}</p>
+        <dl class="grid grid-cols-3 gap-2 mt-4 text-sm">
+          <div class="rounded-lg bg-slate-50 p-2"><dt class="text-xs text-slate-500">Price</dt><dd class="font-semibold">${FD.money(p.base_price)}${p.pricing_model === "per_guest" ? `<span class="block text-xs font-normal text-slate-500">+${FD.money(p.per_guest_price)}/guest</span>` : ""}</dd></div>
+          <div class="rounded-lg bg-slate-50 p-2"><dt class="text-xs text-slate-500">Guests</dt><dd class="font-semibold">${p.min_guests}–${p.max_guests || "∞"}</dd></div>
+          <div class="rounded-lg bg-slate-50 p-2"><dt class="text-xs text-slate-500">Items</dt><dd class="font-semibold">${p.items.length}</dd></div>
+        </dl>
+        <p class="text-xs text-slate-500 mt-3 line-clamp-2">${p.items.map(i => `${i.quantity}× ${FD.escapeHtml(i.equipment ? i.equipment.name : "#" + i.equipment_id)}`).join(" · ")}</p>
+        <div class="flex gap-2 mt-auto pt-4">
+          <button class="btn btn-outline btn-sm" data-edit="${p.id}">Edit</button>
+          <a class="btn btn-ghost btn-sm" href="/packages/${p.slug}" target="_blank" rel="noopener">View</a>
+          <button class="btn btn-ghost btn-sm ml-auto text-red-600" data-delete="${p.id}">Delete</button>
+        </div>
+      </article>`).join("") || `<div class="card md:col-span-2"><div class="empty"><div class="empty-icon">${FD.icon("info")}</div><h3>No packages yet</h3></div></div>`;
+  }
+
+  function compRow(c = { equipment_id: "", quantity: 1 }) {
+    const opts = equipment.filter(e => e.is_active || e.id === c.equipment_id)
+      .map(e => `<option value="${e.id}" ${e.id === c.equipment_id ? "selected" : ""}>${FD.escapeHtml(e.name)}${e.is_addon ? " (add-on)" : ""} · ${e.stock_quantity} in stock</option>`).join("");
+    const row = document.createElement("div");
+    row.className = "flex gap-2 items-center";
+    row.innerHTML = `<select class="select flex-1" data-comp-eq aria-label="Equipment"><option value="">Choose equipment…</option>${opts}</select>
+      <input type="number" min="1" class="input !w-20" value="${c.quantity}" data-comp-qty aria-label="Quantity">
+      <button type="button" class="btn btn-ghost btn-icon" aria-label="Remove">${FD.icon("x", "w-4 h-4")}</button>`;
+    row.querySelector("button").addEventListener("click", () => row.remove());
+    comps.appendChild(row);
+  }
+
+  function syncPricing() { form.querySelector("[data-per-guest]").hidden = form.elements.pricing_model.value !== "per_guest"; }
+
+  function open(p) {
+    editing = p || null;
+    form.reset();
+    FD.clearErrors(form);
+    comps.innerHTML = "";
+    document.getElementById("pkg-title").textContent = p ? `Edit ${p.name}` : "New package";
+    if (p) {
+      ["name", "tagline", "description", "category", "sort_order", "pricing_model", "base_price", "per_guest_price", "delivery_base_fee", "min_guests", "max_guests", "setup_minutes", "teardown_minutes"]
+        .forEach(k => form.elements[k].value = p[k] ?? "");
+      form.elements.is_featured.checked = p.is_featured;
+      form.elements.is_active.checked = p.is_active;
+      p.items.forEach(i => compRow({ equipment_id: i.equipment_id, quantity: i.quantity }));
+    } else compRow();
+    syncPricing();
+    FD.openModal("pkg-modal");
+  }
+
+  form.elements.pricing_model.addEventListener("change", syncPricing);
+  document.getElementById("add-comp").addEventListener("click", () => compRow());
+  document.getElementById("add-pkg").addEventListener("click", () => open(null));
+  showInactive.addEventListener("change", render);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = FD.formData(form);
+    FD.clearErrors(form);
+    if (!d.name) return FD.fieldError(form, "name", "Give the package a name");
+    if (d.base_price === "") return FD.fieldError(form, "base_price", "Set a base price");
+    const items = FD.$$(":scope > div", comps).map(r => ({ equipment_id: Number(r.querySelector("[data-comp-eq]").value), quantity: Number(r.querySelector("[data-comp-qty]").value) || 1 })).filter(i => i.equipment_id);
+    const ids = items.map(i => i.equipment_id);
+    if (new Set(ids).size !== ids.length) return FD.showFormError(form, { message: "Each equipment item can only be listed once — adjust the quantity instead." });
+    const num = (v, dflt = 0) => (v === "" || v == null ? dflt : Number(v));
+    const body = {
+      name: d.name, tagline: d.tagline || null, description: d.description || null, category: d.category, sort_order: num(d.sort_order),
+      pricing_model: d.pricing_model, base_price: num(d.base_price), per_guest_price: num(d.per_guest_price), delivery_base_fee: num(d.delivery_base_fee),
+      min_guests: num(d.min_guests), max_guests: d.max_guests === "" ? null : Number(d.max_guests), setup_minutes: num(d.setup_minutes, 60), teardown_minutes: num(d.teardown_minutes, 60),
+      is_featured: form.elements.is_featured.checked, is_active: form.elements.is_active.checked, items,
+    };
+    const btn = form.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Saving…");
+    try {
+      if (editing) await FD.api(`/api/admin/packages/${editing.id}`, { method: "PATCH", body });
+      else await FD.api("/api/admin/packages", { method: "POST", body });
+      FD.closeModal("pkg-modal");
+      FD.toast(editing ? "Package updated." : "Package created.", "success");
+      load();
+    } catch (err) { FD.showFormError(form, err); }
+    finally { FD.setLoading(btn, false); }
+  });
+
+  grid.addEventListener("click", async (e) => {
+    const edit = e.target.closest("[data-edit]"), del = e.target.closest("[data-delete]");
+    if (edit) open(packages.find(p => p.id === Number(edit.dataset.edit)));
+    if (del) {
+      const p = packages.find(x => x.id === Number(del.dataset.delete));
+      const ok = await FD.confirmDialog({ title: `Delete ${p.name}?`, message: "If this package has ever been booked it will be hidden from customers instead, so booking history stays intact.", confirmText: "Delete", danger: true });
+      if (!ok) return;
+      try { const r = await FD.api(`/api/admin/packages/${p.id}`, { method: "DELETE" }); FD.toast(r.message, r.deleted ? "success" : "info", 6000); load(); }
+      catch (err) { FD.toast(err.message, "error"); }
+    }
+  });
+
+  load();
+});
 </script>
 {% endblock %}

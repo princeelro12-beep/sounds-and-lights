@@ -1,72 +1,187 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon, category_icon %}
+{% from "partials/ui.html" import pkg_visual, price_from, guests_range %}
+{% block title %}Sound & lights rental for every event{% endblock %}
+
 {% block content %}
-<section class="py-16 sm:py-24 bg-slate-900 text-white overflow-hidden">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-    <div class="max-w-2xl">
-      <span class="inline-block px-3 py-1 rounded-full bg-amber-600/20 text-amber-300 text-xs font-semibold tracking-wide mb-4">Force Dynamic Pro</span>
-      <h1 class="text-4xl sm:text-6xl font-bold text-balance leading-tight mb-6">Sound &amp; Lights for Every Occasion</h1>
-      <p class="text-lg text-slate-300 mb-8 max-w-lg">Professional PA, lighting, staging and crew for weddings, corporate events, DJ parties and concerts. Book online with real-time availability and instant quotes.</p>
-      <div class="flex flex-wrap gap-3">
-        <a href="/book" class="bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-semibold shadow-lg hover:shadow-xl transition">Start a Booking</a>
-        <a href="/packages" class="bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-lg font-semibold transition border border-white/20">View Packages</a>
-        <a href="/chat" class="bg-white/10 hover:bg-white/20 text-white px-6 py-3 rounded-lg font-semibold transition border border-white/20">Chat with Assistant</a>
+<!-- =========================================================== hero -->
+<section class="stage stage-grid">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 lg:pt-20 lg:pb-24 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+    <div class="lg:col-span-7">
+      <span class="badge badge--dark no-dot gap-2"><span class="glow-dot"></span> Real-time availability · Instant quotes</span>
+      <h1 class="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.05] text-balance">
+        Sound &amp; lights that make your event <span class="text-gradient">unforgettable</span>
+      </h1>
+      <p class="mt-5 text-lg text-white/70 max-w-xl leading-relaxed">
+        Professional PA, lighting, staging and crew for weddings, corporate events, parties and concerts —
+        delivered, set up and run by our team. Pick a package, check your date and book online in minutes.
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="/book" class="btn btn-primary btn-lg">{{ icon('calendar') }} Book your event</a>
+        <a href="/packages" class="btn btn-glass btn-lg">Browse packages {{ icon('arrow-right', 'w-4 h-4') }}</a>
+      </div>
+      <dl class="mt-10 grid grid-cols-3 gap-4 max-w-lg">
+        <div><dt class="text-xs text-white/50">Packages</dt><dd class="font-display text-2xl font-bold">{{ packages | length }}</dd></div>
+        <div><dt class="text-xs text-white/50">Deposit to confirm</dt><dd class="font-display text-2xl font-bold">{{ deposit_percent }}%</dd></div>
+        <div><dt class="text-xs text-white/50">Free cancellation</dt><dd class="font-display text-2xl font-bold">{{ settings.free_cancel_hours }}h</dd></div>
+      </dl>
+    </div>
+
+    <!-- quick availability -->
+    <div class="lg:col-span-5">
+      <div class="rounded-3xl border border-white/15 bg-white/[0.06] backdrop-blur-md p-5 sm:p-6 shadow-2xl">
+        <div class="flex items-center gap-3 mb-5">
+          <span class="icon-tile !bg-brand-500/15 !text-brand-300">{{ icon('zap') }}</span>
+          <div>
+            <h2 class="font-display font-bold text-lg">Is your date free?</h2>
+            <p class="text-sm text-white/60">Check live equipment availability.</p>
+          </div>
+        </div>
+        <form id="quick-check" class="grid gap-3" novalidate>
+          <div>
+            <label class="label !text-white/80" for="qc-package">Package</label>
+            <select id="qc-package" name="package_slug" class="select input-dark" required>
+              {% for p in packages %}<option value="{{ p.slug }}">{{ p.name }} — from {{ p.base_price | money }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="label !text-white/80" for="qc-date">Event date</label>
+            <input id="qc-date" type="date" name="event_date" class="input input-dark" required>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="label !text-white/80" for="qc-start">Starts</label>
+              <input id="qc-start" type="time" name="start_time" value="18:00" class="input input-dark" required>
+            </div>
+            <div>
+              <label class="label !text-white/80" for="qc-end">Ends</label>
+              <input id="qc-end" type="time" name="end_time" value="22:00" class="input input-dark" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg mt-1">{{ icon('search', 'w-4 h-4') }} Check availability</button>
+        </form>
+        <div id="qc-result" class="mt-4" aria-live="polite"></div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="py-12">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex items-center justify-between mb-8">
-      <h2 class="text-2xl font-bold">Featured Packages</h2>
-      <a href="/packages" class="text-sm font-medium text-amber-600 hover:underline">View all →</a>
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-      {% for p in packages %}
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden">
-        <div class="h-48 bg-slate-100 flex items-center justify-center text-slate-400 font-medium">{{ p.name }}</div>
-        <div class="p-6">
-          <h3 class="font-bold text-lg mb-2">{{ p.name }}</h3>
-          <p class="text-slate-600 text-sm mb-4 line-clamp-2">{{ p.tagline or p.description }}</p>
-          <div class="flex items-baseline gap-2 mb-4">
-            <span class="text-2xl font-bold text-slate-900">{{ "{:.2f}".format(p.base_price) }}</span>
-            {% if p.pricing_model == "per_guest" %}<span class="text-slate-500 text-sm">+ per guest</span>{% endif %}
-          </div>
-          <span class="inline-block text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-1 rounded">{{ p.category }}</span>
-          <div class="mt-4">
-            <a href="/packages/{{ p.slug }}" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-center py-2 rounded font-medium transition">Details</a>
-          </div>
-        </div>
-      </div>
+<!-- ===================================================== event types -->
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
+  <div class="card p-3 sm:p-4 shadow-xl">
+    <div class="scroll-x flex gap-2 sm:grid sm:grid-cols-4 lg:grid-cols-7">
+      {% for cat, label in [('wedding','Weddings'),('corporate','Corporate'),('concert','Concerts'),('dj','DJ nights'),('party','Parties'),('festival','Festivals'),('acoustic','Acoustic')] %}
+      <a href="/packages?category={{ cat }}" class="flex sm:flex-col items-center gap-2 sm:gap-1.5 rounded-xl px-4 py-3 hover:bg-brand-50 transition text-center shrink-0">
+        <span class="text-brand-600">{{ category_icon(cat, 'w-6 h-6') }}</span>
+        <span class="text-sm font-semibold whitespace-nowrap">{{ label }}</span>
+      </a>
       {% endfor %}
     </div>
   </div>
 </section>
 
-<section class="py-12 bg-slate-100">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <h2 class="text-2xl font-bold mb-6">Check availability in seconds</h2>
-    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm max-w-md">
-      <form id="quick-availability" class="space-y-4" onsubmit="return window.handleQuickAvailability(event)">
-        <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Package</label>
-          <select name="package_slug" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none">
-            {% for p in packages %}<option value="{{ p.slug }}">{{ p.name }}</option>{% endfor %}
-          </select>
+<!-- ===================================================== featured -->
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16">
+  <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+    <div>
+      <p class="text-sm font-semibold text-brand-600">Most booked</p>
+      <h2 class="text-3xl font-bold mt-1">Popular packages</h2>
+    </div>
+    <a href="/packages" class="link inline-flex items-center gap-1">See all packages {{ icon('arrow-right', 'w-4 h-4') }}</a>
+  </div>
+  <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    {% for p in featured %}
+    <article class="card card-hover overflow-hidden flex flex-col">
+      <a href="/packages/{{ p.slug }}" class="block">{{ pkg_visual(p) }}</a>
+      <div class="p-5 flex flex-col flex-1">
+        <h3 class="text-lg font-bold"><a href="/packages/{{ p.slug }}" class="hover:text-brand-600">{{ p.name }}</a></h3>
+        <p class="text-sm text-slate-600 mt-1 line-clamp-2">{{ p.tagline or p.description }}</p>
+        <div class="flex items-center gap-4 text-xs text-slate-500 mt-3">
+          <span class="inline-flex items-center gap-1">{{ icon('users', 'w-3.5 h-3.5') }} {{ guests_range(p) }}</span>
+          <span class="inline-flex items-center gap-1">{{ icon('boxes', 'w-3.5 h-3.5') }} {{ p.items | length }} items</span>
         </div>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Date</label>
-            <input type="date" name="event_date" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none" min="{{ today }}" required>
-          </div>
-          <div class="flex flex-col">
-            <label class="block text-sm font-medium text-slate-700 mb-1">Time</label>
-            <input type="time" name="start_time" value="18:00" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none" required>
-          </div>
+        <div class="mt-auto pt-5 flex items-end justify-between gap-3">
+          <div class="flex flex-col">{{ price_from(p) }}</div>
+          <a href="/book?package={{ p.slug }}" class="btn btn-dark btn-sm">Book</a>
         </div>
-        <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2.5 rounded-lg transition">Check availability</button>
-      </form>
-      <div id="quick-result" class="mt-4 hidden text-sm"></div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- ===================================================== how it works -->
+<section id="how-it-works" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 scroll-mt-20">
+  <div class="text-center max-w-2xl mx-auto">
+    <p class="text-sm font-semibold text-brand-600">Simple from start to show</p>
+    <h2 class="text-3xl font-bold mt-1">How booking works</h2>
+    <p class="text-slate-600 mt-3">No back-and-forth emails. You'll know your price and availability before you commit.</p>
+  </div>
+  <ol class="mt-10 grid gap-5 md:grid-cols-3">
+    {% for n, ic, title, text in [
+      (1, 'package', 'Choose your package', 'Pick a curated bundle for your event size, then add extra gear like uplighting, mics or a fog machine.'),
+      (2, 'calendar', 'Pick a date — see it live', 'We check every speaker, light and cable against our schedule instantly, including setup and teardown time.'),
+      (3, 'check-circle', 'Confirm with a deposit', 'Submit your request and we hold your gear for ' ~ settings.pending_hold_hours ~ ' hours. A ' ~ deposit_percent ~ '% deposit locks it in.')
+    ] %}
+    <li class="card card-pad relative">
+      <span class="absolute top-5 right-5 font-display text-5xl font-extrabold text-slate-100 select-none">{{ n }}</span>
+      <span class="icon-tile">{{ icon(ic) }}</span>
+      <h3 class="font-bold text-lg mt-4">{{ title }}</h3>
+      <p class="text-sm text-slate-600 mt-2 leading-relaxed">{{ text }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<!-- ===================================================== why us -->
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20">
+  <div class="grid lg:grid-cols-2 gap-10 items-center">
+    <div>
+      <p class="text-sm font-semibold text-brand-600">Why {{ settings.app_name }}</p>
+      <h2 class="text-3xl font-bold mt-1">Everything handled, so you can enjoy the night</h2>
+      <div class="mt-8 grid sm:grid-cols-2 gap-6">
+        {% for ic, title, text in [
+          ('truck', 'Delivery, setup & teardown', 'Our crew arrives early, installs everything and packs up after.'),
+          ('shield', 'No double bookings', 'Your equipment is reserved the moment you book — guaranteed.'),
+          ('receipt', 'Transparent pricing', 'See the full quote, tax and deposit before you submit anything.'),
+          ('bot', 'Help any time', 'Our assistant answers questions and can even book for you, 24/7.'),
+        ] %}
+        <div class="flex gap-4">
+          <span class="icon-tile">{{ icon(ic) }}</span>
+          <div><h3 class="font-semibold">{{ title }}</h3><p class="text-sm text-slate-600 mt-1">{{ text }}</p></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card card-pad">
+      <h3 class="font-bold text-lg mb-2">Good to know</h3>
+      <div class="divide-y divide-slate-100">
+        {% for q, a in [
+          ('How do I secure my date?', 'Submit a booking request online. We hold your equipment for ' ~ settings.pending_hold_hours ~ ' hours while we confirm, and a ' ~ deposit_percent ~ '% deposit secures it.'),
+          ('Can I cancel?', 'Pending requests can be cancelled anytime. Confirmed bookings can be cancelled online up to ' ~ settings.free_cancel_hours ~ ' hours before the event.'),
+          ('How far ahead should I book?', 'At least ' ~ settings.min_lead_time_hours ~ ' hours before your event — but popular dates go fast, so earlier is better.'),
+          ('Where do you deliver?', settings.service_area),
+        ] %}
+        <details class="group py-4" {% if loop.first %}open{% endif %}>
+          <summary class="flex items-center justify-between gap-4 cursor-pointer list-none font-semibold">
+            {{ q }}<span class="text-slate-400 group-open:rotate-180 transition">{{ icon('chevron-down', 'w-4 h-4') }}</span>
+          </summary>
+          <p class="text-sm text-slate-600 mt-2 leading-relaxed">{{ a }}</p>
+        </details>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== CTA -->
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20">
+  <div class="stage rounded-3xl px-6 py-12 sm:px-12 text-center">
+    <h2 class="text-3xl sm:text-4xl font-bold">Ready to light up your event?</h2>
+    <p class="text-white/70 mt-3 max-w-xl mx-auto">Get an instant quote and lock in your date today — or ask our assistant anything first.</p>
+    <div class="mt-7 flex flex-wrap justify-center gap-3">
+      <a href="/book" class="btn btn-primary btn-lg">Start booking</a>
+      <a href="/chat" class="btn btn-glass btn-lg">{{ icon('bot') }} Chat with us</a>
     </div>
   </div>
 </section>
@@ -74,26 +189,44 @@
 
 {% block extra_js %}
 <script>
-window.today = new Date().toISOString().split("T")[0];
-window.handleQuickAvailability = async function (e) {
-  e.preventDefault();
-  const form = e.target;
-  const data = Object.fromEntries(new FormData(form));
-  const pkgSelect = form.elements.package_slug;
-  const pkgName = pkgSelect ? pkgSelect.options[pkgSelect.selectedIndex]?.text : "";
-  const res = await window.apiFetch("/api/availability", {
-    method: "POST",
-    body: { package_slug: data.package_slug, event_date: data.event_date, start_time: data.start_time, end_time: data.end_time || "22:00" }
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.getElementById("quick-check");
+  const out = document.getElementById("qc-result");
+  const date = form.elements.event_date;
+  date.min = FD.todayISO();
+  date.value = FD.todayISO(14);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = FD.formData(form);
+    if (!data.event_date) { date.focus(); return; }
+    const btn = form.querySelector("button[type=submit]");
+    FD.setLoading(btn, true, "Checking…");
+    out.innerHTML = "";
+    try {
+      const res = await FD.api("/api/availability", { method: "POST", body: data });
+      const pkg = form.elements.package_slug.selectedOptions[0].text.split(" — ")[0];
+      const when = `${FD.fmtDate(data.event_date)}, ${FD.fmtTime(data.start_time)}–${FD.fmtTime(data.end_time)}`;
+      const bookUrl = `/book?package=${encodeURIComponent(data.package_slug)}&date=${data.event_date}&start=${data.start_time}&end=${data.end_time}`;
+      if (res.available) {
+        out.innerHTML = `<div class="rounded-2xl bg-emerald-500/15 border border-emerald-400/30 p-4">
+          <p class="font-semibold text-emerald-300 flex items-center gap-2">${FD.icon("check", "w-5 h-5")} Good news — it's available!</p>
+          <p class="text-sm text-white/70 mt-1">${FD.escapeHtml(pkg)} is free on ${FD.escapeHtml(when)}.</p>
+          <a href="${bookUrl}" class="btn btn-primary btn-block mt-3">Book this date</a></div>`;
+      } else {
+        const alts = (res.alternatives || []).map(a =>
+          `<a class="chip !bg-white/10 !text-white !border-white/20" href="/book?package=${encodeURIComponent(a.slug)}&date=${data.event_date}&start=${data.start_time}&end=${data.end_time}">${FD.escapeHtml(a.name)}</a>`).join("");
+        out.innerHTML = `<div class="rounded-2xl bg-red-500/15 border border-red-400/30 p-4">
+          <p class="font-semibold text-red-300">That slot is already taken</p>
+          <p class="text-sm text-white/70 mt-1">Try a different time or date${alts ? ", or one of these packages that are free:" : "."}</p>
+          ${alts ? `<div class="flex flex-wrap gap-2 mt-3">${alts}</div>` : ""}</div>`;
+      }
+    } catch (err) {
+      out.innerHTML = `<p class="text-sm text-red-300">${FD.escapeHtml(err.message)}</p>`;
+    } finally {
+      FD.setLoading(btn, false);
+    }
   });
-  const box = document.getElementById("quick-result");
-  box.className = "mt-4 p-3 rounded " + (res.available ? "bg-green-50 text-green-800 border border-green-200" : "bg-red-50 text-red-800 border border-red-200");
-  box.classList.remove("hidden");
-  if (res.available) {
-    box.innerHTML = "<strong>Available!</strong> " + pkgName + " is free for that window.";
-  } else {
-    box.innerHTML = "<strong>Not fully available.</strong> " + (res.conflicts?.map(c=>c.name).join(", ") || "Some gear") + " is booked.";
-  }
-  return false;
-};
+});
 </script>
 {% endblock %}

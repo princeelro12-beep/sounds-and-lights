@@ -22,7 +22,7 @@ FAQ_ENTRIES: list[dict] = [
     {
         "intent": "faq.pricing",
         "patterns": ["how much", "price", "cost", "rates", "quote", "pricing"],
-        "answer": "Our packages start at $350 for the Acoustic Set (flat rate) and scale up to the Major Concert Setup at $3,500+ for large events. Most packages are priced per guest once you pass the minimum. I can build you an exact quote once I know your package, guest count, and event date. Would you like a quote?",  # noqa: E501
+        "answer": "__pricing__",  # built from the live catalog
     },
     {
         "intent": "faq.packages",
@@ -113,12 +113,29 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
 
-def answer(text: str, catalog_summary: str = "") -> str | None:
+def _pricing_answer(packages: list[dict] | None) -> str:
+    if not packages:
+        return (
+            "Pricing depends on the package, guest count and add-ons. "
+            "Tell me about your event and I'll build you an exact quote."
+        )
+    ordered = sorted(packages, key=lambda p: float(p.get("base_price") or 0))
+    lines = "\n".join(f"• {p['name']}: from {p['price_display']}" for p in ordered)
+    return (
+        f"Here are our starting prices:\n{lines}\n\n"
+        "Some packages add a per-guest rate above their minimum. "
+        "Tell me your package, guest count and date and I'll give you an exact quote."
+    )
+
+
+def answer(text: str, catalog_summary: str = "", packages: list[dict] | None = None) -> str | None:
     """Return a rule-based FAQ answer, or None if nothing matches."""
     query = _normalize(text)
     for entry in FAQ_ENTRIES:
         if any(p in query for p in entry["patterns"]):
             answer_text = entry["answer"]
+            if answer_text == "__pricing__":
+                return _pricing_answer(packages)
             if answer_text is None:
                 # dynamic package detail
                 answer_text = _package_detail_answer(query, catalog_summary)

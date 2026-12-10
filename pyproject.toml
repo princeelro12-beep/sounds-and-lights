@@ -33,6 +33,13 @@ src = []
 select = ["E", "F", "B", "C4"]
 ignore = ["B008"]
 
+[tool.ruff.lint.per-file-ignores]
+# long, human-written demo content (notes, descriptions)
+"app/seed/seed_data.py" = ["E501"]
+"app/services/chat/knowledge.py" = ["E501"]
+# tests/helpers.py must be imported after env vars are set
+"tests/conftest.py" = ["E402"]
+
 [tool.ruff.format]
 [tool.pytest.ini_options]
 testpaths = ["tests"]

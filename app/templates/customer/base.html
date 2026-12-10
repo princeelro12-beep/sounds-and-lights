@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block content %}
+{%- set nav = [
+  ('dashboard', '/customer/dashboard', 'layout', 'Overview'),
+  ('bookings', '/customer/bookings', 'calendar', 'My bookings'),
+  ('payments', '/customer/payments', 'wallet', 'Payments'),
+  ('messages', '/customer/messages', 'message', 'Messages'),
+  ('profile', '/customer/profile', 'settings', 'Account'),
+] -%}
+<div class="bg-ink">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 text-white">
+    {% block portal_header %}{% endblock %}
+  </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 pb-12 grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] gap-6 items-start">
+  <aside class="min-w-0 lg:sticky lg:top-24">
+    <div class="card p-2 lg:p-3">
+      <div class="hidden lg:flex items-center gap-3 px-2 py-3 mb-2 border-b border-slate-100">
+        <span class="avatar">{{ (customer.full_name or customer.username)[:1] | upper }}</span>
+        <div class="min-w-0">
+          <p class="font-semibold text-sm truncate">{{ customer.full_name or customer.username }}</p>
+          <p class="text-xs text-slate-500 truncate">{{ customer.email }}</p>
+        </div>
+      </div>
+      <nav class="scroll-x flex lg:flex-col gap-1" aria-label="Account">
+        {% for key, href, ic, label in nav %}
+        <a href="{{ href }}" class="nav-pill" {% if active_page == key %}aria-current="page"{% endif %}>
+          {{ icon(ic) }} {{ label }}
+          {% if key == 'messages' %}<span class="count" data-unread hidden>0</span>{% endif %}
+        </a>
+        {% endfor %}
+      </nav>
+      <div class="hidden lg:block border-t border-slate-100 mt-2 pt-3 px-1 space-y-2">
+        <a href="/book" class="btn btn-primary btn-block">{{ icon('plus', 'w-4 h-4') }} New booking</a>
+        <button type="button" class="btn btn-ghost btn-block" data-logout="/api/customer/auth/logout">{{ icon('log-out', 'w-4 h-4') }} Sign out</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="min-w-0">
+    {% block portal %}{% endblock %}
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const badge = document.querySelector("[data-unread]");
+  if (badge) FD.api("/api/customer/messages/unread-count").then(r => {
+    if (r.count > 0) { badge.textContent = r.count; badge.hidden = false; }
+  }).catch(() => {});
+});
+</script>
+{% block portal_js %}{% endblock %}
+{% endblock %}

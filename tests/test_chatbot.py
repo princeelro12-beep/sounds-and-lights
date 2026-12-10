@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from helpers import FUTURE_ISO
+
 from app.services.chat.dialog import apply_entities, fresh_state, next_missing_slot
 from app.services.chat.engine import ChatEngine
 from app.services.chat.entities import (
@@ -68,7 +70,7 @@ def test_end_to_end_chat_booking(client):
         # Turn 1: package, date, time, guests, email, phone
         reply = eng.handle(
             s.session_key,
-            "I want to book the acoustic set on 2026-12-20 from 6pm to 10pm for 50 guests. "
+            f"I want to book the acoustic set on {FUTURE_ISO} from 6pm to 10pm for 50 guests. "
             "Email alice@example.com, phone 555-014-2200.",
         )
         assert reply.booking is None

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from helpers import FUTURE_ISO
+
+from datetime import timedelta
 
 from app.core.database import session_scope
 from app.core.time_utils import utcnow
 from app.models.booking import Booking, BookingEquipment, BookingStatus
-from app.models.enums import HOLDING_STATUSES
 from app.services.availability_service import check_availability
 from app.services.booking_service import expire_pending_bookings
 from app.services.catalog_service import get_package, package_component_requirements
@@ -56,7 +57,7 @@ def test_expire_pending_booking_releases_equipment(client):
 
     with session_scope() as session:
         pkg = get_package(session, "major-concert-setup")
-        start, end = resolve_window("2026-12-20", "18:00", "22:00")
+        start, end = resolve_window(FUTURE_ISO, "18:00", "22:00")
         hs, he = start - timedelta(minutes=pkg.setup_minutes), end + timedelta(minutes=pkg.teardown_minutes)
         _make_pending_booking(session, pkg, "FDP-EXPIRE", start, end, hs, he, expires_at=utcnow() - timedelta(hours=1))
 
@@ -80,7 +81,7 @@ def test_expire_pending_booking_skips_future_holds(client):
 
     with session_scope() as session:
         pkg = get_package(session, "acoustic-set")
-        start, end = resolve_window("2026-12-20", "18:00", "22:00")
+        start, end = resolve_window(FUTURE_ISO, "18:00", "22:00")
         hs, he = start - timedelta(minutes=pkg.setup_minutes), end + timedelta(minutes=pkg.teardown_minutes)
         _make_pending_booking(session, pkg, "FDP-KEEP", start, end, hs, he, expires_at=utcnow() + timedelta(hours=24))
 
@@ -96,7 +97,7 @@ def test_expire_only_affects_pending(client):
 
     with session_scope() as session:
         pkg = get_package(session, "acoustic-set")
-        start, end = resolve_window("2026-12-20", "18:00", "22:00")
+        start, end = resolve_window(FUTURE_ISO, "18:00", "22:00")
         hs, he = start - timedelta(minutes=pkg.setup_minutes), end + timedelta(minutes=pkg.teardown_minutes)
         # confirmed booking far in the past should NOT be touched
         b = Booking(
