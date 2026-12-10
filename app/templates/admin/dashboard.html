@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="flex items-center justify-between mb-8">
+    <div>
+      <h1 class="text-2xl font-bold">Admin Dashboard</h1>
+      <p class="text-slate-600">Manage inventory, bookings, and the event schedule.</p>
+    </div>
+    <div class="flex gap-3">
+      <a href="/admin/inventory" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded font-medium text-sm">Inventory</a>
+      <a href="/admin/packages" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded font-medium text-sm">Packages</a>
+      <a href="/admin/bookings" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium text-sm">Bookings</a>
+      <a href="/admin/schedule" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded font-medium text-sm">Schedule</a>
+      <a href="/admin/customers" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded font-medium text-sm">Customers</a>
+      <form id="logout-form" method="POST" action="/api/admin/auth/logout" class="ml-2">
+        <button type="submit" class="text-slate-500 hover:text-red-600 text-sm font-medium">Sign out</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+      <p class="text-sm font-medium text-slate-500">Total bookings</p>
+      <p class="text-3xl font-bold text-slate-900" id="kpi-total">-</p>
+    </div>
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+      <p class="text-sm font-medium text-slate-500">Pending approval</p>
+      <p class="text-3xl font-bold text-amber-600" id="kpi-pending">-</p>
+    </div>
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+      <p class="text-sm font-medium text-slate-500">Events next 7 days</p>
+      <p class="text-3xl font-bold text-blue-600" id="kpi-upcoming">-</p>
+    </div>
+    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+      <p class="text-sm font-medium text-slate-500">Revenue (month)</p>
+      <p class="text-3xl font-bold text-green-600" id="kpi-revenue">-</p>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-5 border-b border-slate-200 flex justify-between items-center">
+      <h2 class="font-bold text-lg">Pending bookings awaiting approval</h2>
+      <a href="/admin/bookings?status=pending" class="text-sm text-amber-600 hover:underline font-medium">View all →</a>
+    </div>
+    <div id="pending-list" class="p-4">
+      <p class="text-slate-500 text-center py-6">Loading…</p>
+    </div>
+  </div>
+</section>
+
+<script>
+(async () => {
+  try {
+    const stats = await window.apiFetch("/api/admin/dashboard/stats");
+    document.getElementById("kpi-total").textContent = stats.total_bookings;
+    document.getElementById("kpi-pending").textContent = stats.pending_bookings;
+    document.getElementById("kpi-upcoming").textContent = stats.upcoming_events_7d;
+    document.getElementById("kpi-revenue").textContent = window.formatMoney(stats.revenue_month_to_date);
+  } catch (e) {
+    console.error(e);
+  }
+
+  try {
+    const bookings = await window.apiFetch("/api/admin/bookings?status=pending");
+    const list = document.getElementById("pending-list");
+    if (!bookings.length) {
+      list.innerHTML = '<p class="text-slate-500 text-center py-6">No pending bookings.</p>';
+      return;
+    }
+    list.innerHTML = bookings.map(b => `
+      <div class="flex justify-between items-center p-3 border-b border-slate-100 last:border-0">
+        <div>
+          <div class="font-medium text-slate-900">${escapeHtml(b.reference)}</div>
+          <div class="text-sm text-slate-500">${escapeHtml(b.customer_name)} &lt;${escapeHtml(b.customer_email)}&gt;</div>
+          <div class="text-xs text-slate-400 mt-1">${b.event_date} ${b.start_time} - ${b.end_time}</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="badge badge--pending">${b.status}</span>
+          <button onclick="approveReject(${b.id}, 'confirmed')" class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded hover:bg-green-200 transition">Approve</button>
+          <button onclick="approveReject(${b.id}, 'rejected')" class="text-xs bg-red-100 text-red-700 px-2 py-1 rounded hover:bg-red-200 transition">Reject</button>
+        </div>
+      </div>
+    `).join("");
+  } catch (e) {
+    document.getElementById("pending-list").innerHTML = '<p class="text-red-500 text-center py-6">Failed to load pending bookings.</p>';
+  }
+
+  window.approveReject = async (id, status) => {
+    if (!confirm(`Mark booking as ${status}?`)) return;
+    try {
+      await window.apiFetch(`/api/admin/bookings/${id}/status`, { method: "PATCH", body: { status } });
+      location.reload();
+    } catch (e) { alert("Failed: " + e.message); }
+  };
+})();
+</script>
+{% endblock %}

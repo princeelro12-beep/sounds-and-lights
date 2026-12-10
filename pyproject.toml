@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "force-dynamic-pro"
+version = "1.0.0"
+description = "Sound & Lights Online Booking and Reservation System with Chatbot Support"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Force Dynamic Pro" }]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.1.1",
+    "pytest-asyncio==1.4.0",
+    "ruff==0.15.1",
+]
+postgres = [
+    "psycopg[binary]==3.3.6",
+]
+langchain = [
+    "langchain-core==1.6.13",
+    "langchain-openai==1.7.2",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = []
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "C4"]
+ignore = ["B008"]
+
+[tool.ruff.format]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_functions = "test_*"
+asyncio_mode = "auto"

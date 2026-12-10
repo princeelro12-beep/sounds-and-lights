@@ -1,0 +1,5 @@
+# Optional extras: PostgreSQL driver + LangChain chatbot adapter.
+# The application runs fully without these; install only if you need them.
+psycopg[binary]==3.3.6
+langchain-core==1.6.13
+langchain-openai==1.7.2

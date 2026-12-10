@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-10">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div>
+        <h1 class="text-3xl font-bold">Packages</h1>
+        <p class="text-slate-600">Curated sound and lighting bundles for every event type.</p>
+      </div>
+      <div class="flex gap-2">
+        <a href="/book" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium">Book Now</a>
+      </div>
+    </div>
+
+    <div class="flex gap-3 mb-6 overflow-x-auto pb-2 scrollbar-hide">
+      <button class="filter-chip active whitespace-nowrap px-3 py-1.5 rounded-full border border-slate-200 bg-slate-900 text-white text-sm font-medium" data-category="all">All</button>
+      {% for cat in ["acoustic","wedding","concert","dj","corporate","party","festival"] %}
+      <button class="filter-chip whitespace-nowrap px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition" data-category="{{ cat }}">{{ cat | title }}</button>
+      {% endfor %}
+    </div>
+
+    <div id="package-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {% for p in packages %}
+      {% include "partials/package_card.html" %}
+      {% endfor %}
+    </div>
+    <p id="no-results" class="hidden text-slate-500 text-center py-10">No packages match that filter.</p>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll(".filter-chip").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-chip").forEach(b => { b.classList.remove("bg-slate-900","text-white"); b.classList.add("bg-white","text-slate-700"); });
+    btn.classList.remove("bg-white","text-slate-700"); btn.classList.add("bg-slate-900","text-white");
+    const cat = btn.dataset.category;
+    document.querySelectorAll("[data-pkg-category]").forEach(card => {
+      card.style.display = (cat === "all" || card.dataset.pkgCategory === cat) ? "" : "none";
+    });
+    document.getElementById("no-results").classList.toggle("hidden", Array.from(document.querySelectorAll("[data-pkg-category]")).some(c => c.style.display !== "none"));
+  });
+});
+</script>
+{% endblock %}

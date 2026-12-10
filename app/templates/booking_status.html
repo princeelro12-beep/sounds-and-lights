@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-10 max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
+    <h1 class="text-2xl font-bold mb-2">Booking {{ reference }}</h1>
+    <p id="lookup-error" class="hidden mt-3 p-3 rounded bg-red-50 border border-red-200 text-red-800 text-sm"></p>
+    <div id="booking-card" class="hidden mt-6">
+      <div class="flex justify-between items-start mb-4">
+        <div>
+          <span class="badge" id="badge"></span>
+          <h2 class="text-lg font-bold mt-1" id="pkg-name"></h2>
+        </div>
+        <a id="cancel-btn" class="text-sm text-red-600 hover:underline font-medium">Cancel booking</a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+        <div class="flex justify-between border-b pb-2"><span class="text-slate-500">Date</span><span id="b-date" class="font-medium"></span></div>
+        <div class="flex justify-between border-b pb-2"><span class="text-slate-500">Time</span><span id="b-time" class="font-medium"></span></div>
+        <div class="flex justify-between border-b pb-2"><span class="text-slate-500">Venue</span><span id="b-venue" class="font-medium"></span></div>
+        <div class="flex justify-between border-b pb-2"><span class="text-slate-500">Contact</span><span id="b-contact" class="font-medium"></span></div>
+        <div class="flex justify-between border-b pb-2"><span class="text-slate-500">Guests</span><span id="b-guests" class="font-medium"></span></div>
+        <div class="flex justify-between border-b pb-2"><span class="text-slate-500">Total</span><span id="b-total" class="font-bold text-slate-900"></span></div>
+        <div class="flex justify-between border-b pb-2"><span class="text-slate-500">Deposit paid</span><span id="b-deposit" class="font-medium"></span></div>
+      </div>
+      <div class="mt-4 p-3 rounded bg-amber-50 border border-amber-200 text-sm text-amber-800">
+        A 30% deposit confirms your booking; the balance is due before the event. Confirmed bookings can be cancelled free of charge up to 72 hours before the event.
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(async () => {
+  const ref = {{ reference | tojson }};
+  try {
+    const data = await window.apiFetch(`/api/bookings/${encodeURIComponent(ref)}?email=`);
+    document.getElementById("booking-card").classList.remove("hidden");
+    const b = data;
+    document.getElementById("badge").textContent = b.status;
+    document.getElementById("badge").className = "badge badge--" + b.status;
+    document.getElementById("pkg-name").textContent = b.package_name;
+    document.getElementById("b-date").textContent = b.event_date;
+    document.getElementById("b-time").textContent = b.start_time + " – " + b.end_time;
+    document.getElementById("b-venue").textContent = b.venue_name || "—";
+    document.getElementById("b-contact").textContent = b.customer_name + " (" + b.customer_email + ")";
+    document.getElementById("b-guests").textContent = b.guest_count || "—";
+    document.getElementById("b-total").textContent = window.formatMoney(b.total);
+    document.getElementById("b-deposit").textContent = b.deposit_paid ? "Yes" : "No";
+
+    const cancel = document.getElementById("cancel-btn");
+    if (b.status === "pending" || b.status === "confirmed") {
+      cancel.addEventListener("click", async (e) => {
+        e.preventDefault();
+        if (!confirm("Cancel this booking? Held equipment will be released.")) return;
+        try {
+          await window.apiFetch(`/api/bookings/${encodeURIComponent(ref)}/cancel`, {
+            method: "POST",
+            body: { cancel_reason: "Cancelled via self-service portal" },
+          });
+          location.reload();
+        } catch (err) {
+          document.getElementById("lookup-error").textContent = err.message || "Cancel failed.";
+          document.getElementById("lookup-error").classList.remove("hidden");
+        }
+      });
+    } else {
+      cancel.style.display = "none";
+    }
+  } catch (err) {
+    document.getElementById("lookup-error").textContent = "Booking not found. Check your reference and email.";
+    document.getElementById("lookup-error").classList.remove("hidden");
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title | default("Force Dynamic Pro") }} — Sound & Lights Rental</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased">
+  {% block chat_widget %}{% endblock %}
+
+  <nav class="border-b border-slate-200 bg-white sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16 items-center">
+        <div class="flex items-center gap-2">
+          <div class="bg-amber-600 text-white px-2 py-1 rounded font-bold text-xs tracking-wide">FDP</div>
+          <span class="font-bold text-xl tracking-tight">Force Dynamic <span class="text-amber-600">Pro</span></span>
+        </div>
+        <div class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <a href="/" class="hover:text-amber-600 transition">Home</a>
+          <a href="/packages" class="hover:text-amber-600 transition">Packages</a>
+          <a href="/book" class="hover:text-amber-600 transition">Book</a>
+          <a href="/chat" class="hover:text-amber-600 transition">Assistant</a>
+        </div>
+        <div class="flex items-center gap-3">
+          <a href="/booking/lookup" class="text-sm font-medium text-slate-600 hover:text-amber-600">My Booking</a>
+          <a href="/customer/login" class="text-sm font-medium text-slate-600 hover:text-amber-600">Sign in</a>
+          <a href="/customer/register" class="text-sm font-medium text-amber-600 hover:text-amber-700">Register</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  {% block content %}{% endblock %}
+
+  <footer class="border-t border-slate-200 bg-white mt-auto py-10">
+    <div class="max-w-7xl mx-auto px-4 text-center text-slate-500 text-sm">
+      Force Dynamic Pro — Professional Sound &amp; Lights Rental · Riverside, NY ·
+      <a href="tel:+15550142200" class="text-amber-600 hover:underline">+1 (555) 014-2200</a> ·
+      <a href="mailto:bookings@forcedynamic.pro" class="text-amber-600 hover:underline">bookings@forcedynamic.pro</a>
+    </div>
+  </footer>
+
+  <script>
+    window.APP_BASE = "";
+    window.CSRF_COOKIE_NAME = "fd_csrf";
+    function getCookie(name){
+      const v = document.cookie.match("(^|;)\\s*"+name+"=([^;]+)");
+      return v ? decodeURIComponent(v[2]) : null;
+    }
+    window.getCsrfToken = () => getCookie(window.CSRF_COOKIE_NAME);
+  </script>
+  <script src="/static/js/app.js"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

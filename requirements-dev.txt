@@ -1,0 +1,10 @@
+-r requirements.txt
+
+pytest==9.1.1
+pytest-asyncio==1.4.0
+ruff==0.15.1
+
+# Optional extras (not required for the app to run)
+# psycopg[binary]==3.3.6       # PostgreSQL driver
+# langchain-core==1.6.13        # LangChain adapter
+# langchain-openai==1.7.2       # LangChain OpenAI adapter

@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="flex items-center justify-between mb-8">
+    <div>
+      <h1 class="text-2xl font-bold">Equipment Inventory</h1>
+      <p class="text-slate-600">Add, edit, and manage rental gear and add-ons.</p>
+    </div>
+    <a href="#" onclick="openEquipmentModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium text-sm flex items-center gap-2">&#10013; Add equipment</a>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-4 border-b border-slate-200 flex gap-2">
+      <input id="inv-filter" type="text" placeholder="Search equipment…" class="border border-slate-300 rounded-md px-3 py-2 w-64 focus:ring-2 focus:ring-amber-500 outline-none">
+      <select id="inv-category" class="border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+        <option value="">All categories</option>
+        <option value="speaker">Speakers</option><option value="subwoofer">Subwoofers</option>
+        <option value="mixer">Mixers</option><option value="amplifier">Amplifiers</option>
+        <option value="microphone">Microphones</option><option value="monitor">Monitors</option>
+        <option value="moving_head">Moving heads</option><option value="lighting">Lighting</option>
+        <option value="stage">Stage & truss</option><option value="av">AV & video</option>
+        <option value="power">Power</option><option value="effect">Effects</option>
+        <option value="accessory">Accessories</option>
+      </select>
+      <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+        <input type="checkbox" id="inv-addons-only"> Add-ons only
+      </label>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
+          <tr>
+            <th class="px-4 py-3 font-medium">Name</th>
+            <th class="px-4 py-3 font-medium">Category</th>
+            <th class="px-4 py-3 font-medium">Stock</th>
+            <th class="px-4 py-3 font-medium text-right">Price/unit</th>
+            <th class="px-4 py-3 font-medium text-right">Add-on price</th>
+            <th class="px-4 py-3 font-medium text-right">Active</th>
+            <th class="px-4 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="inv-table" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div id="equipment-modal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+  <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeEquipmentModal()"></div>
+  <div class="fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+      <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+        <div class="bg-white px-4 pb-4 pt-5 sm:p-6">
+          <h3 class="text-lg font-medium text-slate-900" id="modal-title">Add equipment</h3>
+          <form id="equipment-form" class="mt-4 space-y-4">
+            <input type="hidden" id="edit-id">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Name</label>
+                <input type="text" id="e-name" required class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Slug</label>
+                <input type="text" id="e-slug" required class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700">Category</label>
+              <select id="e-category" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+                <option value="speaker">Speaker</option><option value="subwoofer">Subwoofer</option>
+                <option value="mixer">Mixer</option><option value="amplifier">Amplifier</option>
+                <option value="microphone">Microphone</option><option value="monitor">Monitor</option>
+                <option value="moving_head">Moving head</option><option value="lighting">Lighting</option>
+                <option value="led_panel">LED panel</option><option value="stage">Stage</option>
+                <option value="av">AV</option><option value="power">Power</option>
+                <option value="effect">Effect</option><option value="accessory">Accessory</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Stock quantity</label>
+                <input type="number" id="e-stock" value="1" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Unit price</label>
+                <input type="number" id="e-price" step="0.01" value="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Add-on price</label>
+                <input type="number" id="e-addon-price" step="0.01" value="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+              <div class="flex items-end">
+                <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                  <input type="checkbox" id="e-is-addon"> Is add-on
+                </label>
+              </div>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeEquipmentModal()" class="text-slate-600 hover:text-slate-900 px-3 py-2 rounded text-sm">Cancel</button>
+              <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded text-sm font-medium">Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let inventory = [];
+async function loadInventory() {
+  const params = new URLSearchParams({
+    category: document.getElementById("inv-category").value || undefined,
+    addons_only: document.getElementById("inv-addons-only").checked ? "true" : undefined,
+    active_only: "true",
+  });
+  inventory = await window.apiFetch("/api/admin/inventory?" + params.toString());
+  renderInventory();
+}
+function renderInventory() {
+  const q = document.getElementById("inv-filter").value.toLowerCase();
+  const cat = document.getElementById("inv-category").value;
+  const rows = inventory.filter(i =>
+    (cat === "" || i.category === cat) &&
+    i.name.toLowerCase().includes(q)
+  );
+  const tbody = document.getElementById("inv-table");
+  tbody.innerHTML = rows.map(i => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-4 py-3"><div class="font-medium text-slate-900">${escapeHtml(i.name)}</div><div class="text-xs text-slate-500">${escapeHtml(i.brand || "")} ${escapeHtml(i.model_name || "")}</div></td>
+      <td class="px-4 py-3"><span class="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">${i.category}</span></td>
+      <td class="px-4 py-3 font-medium text-slate-900">${i.stock_quantity}</td>
+      <td class="px-4 py-3 text-right text-slate-600">${window.formatMoney(i.unit_price)}</td>
+      <td class="px-4 py-3 text-right text-slate-600">${window.formatMoney(i.addon_price)}${i.is_addon ? "" : " —"}</td>
+      <td class="px-4 py-3 text-right"><span class="badge ${i.is_active ? "badge--confirmed" : "badge--rejected"}">${i.is_active ? "Active" : "Inactive"}</span></td>
+      <td class="px-4 py-3 text-right">
+        <button onclick="editEquipment(${i.id})" class="text-slate-600 hover:text-amber-600 text-sm">Edit</button>
+        <button onclick="toggleEquipment(${i.id}, ${!i.is_active})" class="text-slate-600 hover:text-slate-900 text-sm ml-2">${i.is_active ? "Archive" : "Restore"}</button>
+      </td>
+    </tr>
+  `).join("");
+}
+document.getElementById("inv-filter").addEventListener("input", renderInventory);
+document.getElementById("inv-category").addEventListener("change", loadInventory);
+document.getElementById("inv-addons-only").addEventListener("change", loadInventory);
+
+function openEquipmentModal(id = null) {
+  document.getElementById("edit-id").value = id || "";
+  document.getElementById("modal-title").textContent = id ? "Edit equipment" : "Add equipment";
+  document.getElementById("equipment-form").reset();
+  document.getElementById("e-is-addon").checked = false;
+  if (id) {
+    const item = inventory.find(i => i.id === id);
+    document.getElementById("e-name").value = item.name;
+    document.getElementById("e-slug").value = item.slug;
+    document.getElementById("e-category").value = item.category;
+    document.getElementById("e-stock").value = item.stock_quantity;
+    document.getElementById("e-price").value = item.unit_price;
+    document.getElementById("e-addon-price").value = item.addon_price;
+    document.getElementById("e-is-addon").checked = item.is_addon;
+  }
+  document.getElementById("equipment-modal").classList.remove("hidden");
+}
+function closeEquipmentModal() {
+  document.getElementById("equipment-modal").classList.add("hidden");
+}
+async function editEquipment(id) { openEquipmentModal(id); }
+async function toggleEquipment(id, active) {
+  try {
+    await window.apiFetch(`/api/admin/inventory/${id}`, { method: "PATCH", body: { is_active: active } });
+    loadInventory();
+  } catch (e) { alert("Failed: " + e.message); }
+}
+document.getElementById("equipment-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("edit-id").value;
+  const body = {
+    name: document.getElementById("e-name").value,
+    slug: document.getElementById("e-slug").value,
+    category: document.getElementById("e-category").value,
+    stock_quantity: Number(document.getElementById("e-stock").value),
+    unit_price: Number(document.getElementById("e-price").value),
+    addon_price: Number(document.getElementById("e-addon-price").value),
+    is_addon: document.getElementById("e-is-addon").checked,
+  };
+  try {
+    if (id) {
+      await window.apiFetch(`/api/admin/inventory/${id}`, { method: "PATCH", body });
+    } else {
+      await window.apiFetch("/api/admin/inventory", { method: "POST", body });
+    }
+    closeEquipmentModal();
+    loadInventory();
+  } catch (e) { alert("Failed: " + e.message); }
+});
+
+loadInventory();
+</script>
+{% endblock %}

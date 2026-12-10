@@ -1,0 +1,20 @@
+{# Single package card partial #}
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden" data-pkg-category="{{ p.category }}">
+  <div class="h-48 bg-slate-100 flex items-center justify-center text-slate-400 font-medium relative group">
+    <span class="absolute top-2 right-2 bg-amber-600 text-white text-xs font-bold px-2 py-1 rounded">{{ p.category }}</span>
+    {{ p.name }}
+  </div>
+  <div class="p-5">
+    <h3 class="font-bold text-lg mb-1">{{ p.name }}</h3>
+    <p class="text-slate-600 text-sm mb-3 line-clamp-2">{{ p.tagline or p.description }}</p>
+    <div class="mb-3">
+      <span class="text-xl font-bold text-slate-900">{{ "{:.2f}".format(p.base_price) }}</span>
+      {% if p.pricing_model == "per_guest" %}<span class="text-slate-500 text-sm ml-1">+ per guest (min {{ p.min_guests }})</span>{% else %}<span class="text-slate-500 text-sm ml-1">flat</span>{% endif %}
+    </div>
+    <div class="text-xs text-slate-500 mb-4">{{ p.setup_minutes }} min setup · {{ p.teardown_minutes }} min teardown · {{ p.min_guests }}-{{ p.max_guests or "many" }} guests</div>
+    <div class="flex items-center justify-between">
+      <a href="/packages/{{ p.slug }}" class="text-sm font-medium text-amber-600 hover:underline">Details →</a>
+      <a href="/book?package={{ p.slug }}" class="bg-slate-900 hover:bg-slate-800 text-white text-xs px-3 py-1.5 rounded font-medium transition">Select</a>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-10 max-w-md mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
+    <div class="text-center mb-8">
+      <h2 class="text-2xl font-bold">Sign in</h2>
+      <p class="text-slate-600">Welcome back to Force Dynamic Pro.</p>
+    </div>
+    <form id="login-form" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
+        <input type="text" name="username" required autocomplete="username" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+        <input type="password" name="password" required autocomplete="current-password" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+      </div>
+      <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium">Sign in</button>
+      <p class="text-center text-sm text-slate-500 mt-4">Don't have an account? <a href="/customer/register" class="text-amber-600 hover:underline">Register</a></p>
+    </form>
+    <p class="text-center text-xs text-slate-400 mt-6">Already have a booking reference? <a href="/booking/lookup" class="text-amber-600 hover:underline">Look it up</a></p>
+  </div>
+</section>
+
+<script>
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const fd = new FormData(form);
+  try {
+    await window.apiFetch("/api/customer/auth/login", {
+      method: "POST",
+      body: { username: fd.get("username"), password: fd.get("password") },
+    });
+    window.location.href = "/";
+  } catch (e) {
+    window.toast({ message: e.message || "Sign in failed", type: "error" });
+  }
+});
+</script>
+{% endblock %}

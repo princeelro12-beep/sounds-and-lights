@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="flex items-center justify-between mb-8">
+    <div>
+      <h1 class="text-2xl font-bold">Packages</h1>
+      <p class="text-slate-600">Manage rental packages and their components.</p>
+    </div>
+    <a href="#" onclick="openPackageModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded font-medium text-sm flex items-center gap-2">&#10013; Add package</a>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
+          <tr>
+            <th class="px-4 py-3 font-medium">Name</th>
+            <th class="px-4 py-3 font-medium">Category</th>
+            <th class="px-4 py-3 font-medium text-right">Price</th>
+            <th class="px-4 py-3 font-medium text-right">Guests</th>
+            <th class="px-4 py-3 font-medium text-center">Featured</th>
+            <th class="px-4 py-3 font-medium text-center">Active</th>
+            <th class="px-4 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="pkg-table" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div id="package-modal" class="fixed inset-0 z-50 hidden" aria-modal="true">
+  <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closePackageModal()"></div>
+  <div class="fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+      <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl">
+        <div class="bg-white px-4 pb-4 pt-5 sm:p-6">
+          <h3 class="text-lg font-medium text-slate-900" id="pkg-modal-title">Add package</h3>
+          <form id="package-form" class="mt-4 space-y-4">
+            <input type="hidden" id="pkg-edit-id">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Name</label>
+                <input type="text" id="pkg-name" required class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Slug</label>
+                <input type="text" id="pkg-slug" required class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Category</label>
+                <select id="pkg-category" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+                  <option value="acoustic">Acoustic</option><option value="wedding">Wedding</option>
+                  <option value="concert">Concert</option><option value="dj">DJ</option>
+                  <option value="corporate">Corporate</option><option value="party">Party</option>
+                  <option value="festival">Festival</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Pricing model</label>
+                <select id="pkg-pricing" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none" onchange="togglePerGuest()">
+                  <option value="flat">Flat</option><option value="per_guest">Per guest</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Base price</label>
+                <input type="number" id="pkg-base-price" step="0.01" value="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+              <div id="pkg-per-guest-wrap" class="hidden">
+                <label class="block text-sm font-medium text-slate-700">Per-guest price</label>
+                <input type="number" id="pkg-per-guest-price" step="0.01" value="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Min guests</label>
+                <input type="number" id="pkg-min-guests" value="0" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Max guests</label>
+                <input type="number" id="pkg-max-guests" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Setup minutes</label>
+                <input type="number" id="pkg-setup" value="60" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Teardown minutes</label>
+                <input type="number" id="pkg-teardown" value="60" min="0" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700">Description</label>
+              <textarea id="pkg-description" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none" rows="2"></textarea>
+            </div>
+            <div class="border-t pt-4">
+              <label class="block text-sm font-medium text-slate-700 mb-2">Components (equipment × qty)</label>
+              <div id="pkg-components" class="space-y-2"></div>
+              <button type="button" onclick="addComponentRow()" class="text-xs text-amber-600 hover:underline">+ Add component</button>
+            </div>
+            <div class="flex justify-end gap-2 pt-4">
+              <button type="button" onclick="closePackageModal()" class="text-slate-600 hover:text-slate-900 px-3 py-2 rounded text-sm">Cancel</button>
+              <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded text-sm font-medium">Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+let packages = [];
+let componentRows = [];
+async function loadPackages() {
+  packages = await window.apiFetch("/api/admin/packages");
+  renderPackages();
+}
+function renderPackages() {
+  const tbody = document.getElementById("pkg-table");
+  tbody.innerHTML = packages.map(p => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-4 py-3"><div class="font-medium text-slate-900">${escapeHtml(p.name)}</div><div class="text-xs text-slate-500">${escapeHtml(p.description || "").slice(0, 80)}</div></td>
+      <td class="px-4 py-3"><span class="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">${p.category}</span></td>
+      <td class="px-4 py-3 text-right text-slate-600">${window.formatMoney(p.base_price)}${p.pricing_model === "per_guest" ? " +/" : ""}</td>
+      <td class="px-4 py-3 text-right">${p.min_guests} - ${p.max_guests || "\u221e"}</td>
+      <td class="px-4 py-3 text-center"><span class="badge ${p.is_featured ? "badge--confirmed" : "badge--rejected"}">${p.is_featured ? "\u2605" : "-"}</span></td>
+      <td class="px-4 py-3 text-center"><span class="badge ${p.is_active ? "badge--confirmed" : "badge--rejected"}">${p.is_active ? "Active" : "Inactive"}</span></td>
+      <td class="px-4 py-3 text-right">
+        <button onclick="editPackage(${p.id})" class="text-slate-600 hover:text-amber-600 text-sm">Edit</button>
+        <button onclick="togglePackage(${p.id}, ${!p.is_active})" class="text-slate-600 hover:text-slate-900 text-sm ml-2">${p.is_active ? "Archive" : "Restore"}</button>
+      </td>
+    </tr>
+  `).join("");
+}
+function togglePerGuest() {
+  const wrap = document.getElementById("pkg-per-guest-wrap");
+  wrap.classList.toggle("hidden", document.getElementById("pkg-pricing").value !== "per_guest");
+}
+let nextCompId = 0;
+function addComponentRow(equipmentId = "", quantity = 1) {
+  const id = "comp-" + nextCompId++;
+  componentRows.push({ id, equipmentId, quantity });
+  renderComponents();
+}
+function renderComponents() {
+  const box = document.getElementById("pkg-components");
+  box.innerHTML = componentRows.map(r => `
+    <div class="flex gap-2 items-center bg-slate-50 p-2 rounded border border-slate-200">
+      <input type="text" placeholder="equipment id" value="${r.equipmentId}" class="w-24 border border-slate-300 rounded px-2 py-1 text-sm" onchange="updateComp('${r.id}', 'equipmentId', this.value)">
+      <input type="number" value="${r.quantity}" min="1" class="w-16 border border-slate-300 rounded px-2 py-1 text-sm" onchange="updateComp('${r.id}', 'quantity', Number(this.value))">
+      <button type="button" onclick="removeComp('${r.id}')" class="text-slate-400 hover:text-red-600">&times;</button>
+    </div>
+  `).join("");
+}
+function updateComp(id, field, value) { const r = componentRows.find(x => x.id === id); r[field] = value; }
+function removeComp(id) { componentRows = componentRows.filter(x => x.id !== id); renderComponents(); }
+
+function openPackageModal(id = null) {
+  document.getElementById("pkg-edit-id").value = id || "";
+  document.getElementById("package-form").reset();
+  document.getElementById("pkg-modal-title").textContent = id ? "Edit package" : "Add package";
+  componentRows = []; renderComponents();
+  togglePerGuest();
+  if (id) {
+    const p = packages.find(x => x.id === id);
+    document.getElementById("pkg-name").value = p.name;
+    document.getElementById("pkg-slug").value = p.slug;
+    document.getElementById("pkg-category").value = p.category;
+    document.getElementById("pkg-pricing").value = p.pricing_model;
+    document.getElementById("pkg-base-price").value = p.base_price;
+    document.getElementById("pkg-per-guest-price").value = p.per_guest_price;
+    document.getElementById("pkg-min-guests").value = p.min_guests;
+    document.getElementById("pkg-max-guests").value = p.max_guests || "";
+    document.getElementById("pkg-setup").value = p.setup_minutes;
+    document.getElementById("pkg-teardown").value = p.teardown_minutes;
+    document.getElementById("pkg-description").value = p.description || "";
+    componentRows = (p.items || []).map(it => ({ id: "comp-" + nextCompId++, equipmentId: it.equipment_id, quantity: it.quantity }));
+    renderComponents();
+    togglePerGuest();
+  }
+  document.getElementById("package-modal").classList.remove("hidden");
+}
+function closePackageModal() { document.getElementById("package-modal").classList.add("hidden"); }
+function editPackage(id) { openPackageModal(id); }
+async function togglePackage(id, active) {
+  try {
+    await window.apiFetch(`/api/admin/packages/${id}`, { method: "PATCH", body: { is_active: active } });
+    loadPackages();
+  } catch (e) { alert("Failed: " + e.message); }
+}
+document.getElementById("package-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("pkg-edit-id").value;
+  const items = componentRows.map(r => ({ equipment_id: Number(r.equipmentId), quantity: Number(r.quantity), note: null }));
+  const body = {
+    name: document.getElementById("pkg-name").value,
+    slug: document.getElementById("pkg-slug").value,
+    tagline: "",
+    description: document.getElementById("pkg-description").value,
+    category: document.getElementById("pkg-category").value,
+    pricing_model: document.getElementById("pkg-pricing").value,
+    base_price: Number(document.getElementById("pkg-base-price").value),
+    per_guest_price: Number(document.getElementById("pkg-per-guest-price").value || 0),
+    min_guests: Number(document.getElementById("pkg-min-guests").value),
+    max_guests: document.getElementById("pkg-max-guests").value ? Number(document.getElementById("pkg-max-guests").value) : null,
+    setup_minutes: Number(document.getElementById("pkg-setup").value),
+    teardown_minutes: Number(document.getElementById("pkg-teardown").value),
+    is_featured: false,
+    is_active: true,
+    sort_order: 0,
+    items,
+  };
+  try {
+    if (id) await window.apiFetch(`/api/admin/packages/${id}`, { method: "PATCH", body });
+    else await window.apiFetch("/api/admin/packages", { method: "POST", body });
+    closePackageModal();
+    loadPackages();
+  } catch (e) { alert("Failed: " + e.message); }
+});
+
+loadPackages();
+</script>
+{% endblock %}

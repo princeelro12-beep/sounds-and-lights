@@ -1,0 +1,41 @@
+# Bytecode / virtualenv
+__pycache__/
+*.py[cod]
+.venv/
+.venv*/
+env/
+venv/
+
+# Environment & secrets
+.env
+.env.local
+.venv.cfg
+
+# SQLite database
+force_dynamic.db
+force_dynamic.db-wal
+force_dynamic.db-shm
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Packaging
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ruff
+.ruff_cache/

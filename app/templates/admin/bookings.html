@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-bold">Bookings</h1>
+      <p class="text-slate-600">Review, approve, reject, and track payments.</p>
+    </div>
+    <div class="flex gap-2">
+      <select id="b-status-filter" class="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none">
+        <option value="">All statuses</option>
+        <option value="pending">Pending</option>
+        <option value="confirmed">Confirmed</option>
+        <option value="completed">Completed</option>
+        <option value="cancelled">Cancelled</option>
+        <option value="rejected">Rejected</option>
+      </select>
+      <input id="b-search" placeholder="Search reference, name, email…" class="border border-slate-300 rounded-md px-3 py-2 w-64 focus:ring-2 focus:ring-amber-500 outline-none">
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-slate-600 uppercase text-xs sticky top-0 z-10">
+          <tr>
+            <th class="px-4 py-3 font-medium">Reference</th>
+            <th class="px-4 py-3 font-medium">Customer</th>
+            <th class="px-4 py-3 font-medium">Package</th>
+            <th class="px-4 py-3 font-medium">Date / time</th>
+            <th class="px-4 py-3 font-medium text-right">Total</th>
+            <th class="px-4 py-3 font-medium text-center">Status</th>
+            <th class="px-4 py-3 font-medium text-center">Payment</th>
+            <th class="px-4 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="b-table" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div id="action-modal" class="fixed inset-0 z-50 hidden" aria-modal="true">
+  <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="closeActionModal()"></div>
+  <div class="fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+      <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+        <div class="bg-white px-4 pb-4 pt-5 sm:p-6">
+          <h3 class="text-lg font-medium text-slate-900" id="action-title">Action</h3>
+          <p class="text-sm text-slate-500 mb-4" id="action-sub"></p>
+          <form id="action-form" class="space-y-3">
+            <input type="hidden" id="action-id">
+            <select id="action-field" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              <option value="status">Change status</option>
+              <option value="payment">Update payment</option>
+            </select>
+            <div id="status-options" class="hidden space-y-2">
+              <label class="text-xs font-medium text-slate-600 uppercase tracking-wider">New status</label>
+              <select id="action-status" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+                <option value="confirmed">Confirm</option>
+                <option value="rejected">Reject</option>
+                <option value="cancelled">Cancel</option>
+                <option value="completed">Mark completed</option>
+              </select>
+              <div class="pt-2">
+                <label class="block text-xs font-medium text-slate-600">Admin note</label>
+                <input type="text" id="action-note" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+            </div>
+            <div id="payment-options" class="hidden space-y-2">
+              <label class="text-xs font-medium text-slate-600 uppercase tracking-wider">Payment status</label>
+              <select id="action-payment" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+                <option value="deposit_paid">Deposit paid</option>
+                <option value="paid">Paid in full</option>
+                <option value="unpaid">Unpaid</option>
+                <option value="overdue">Overdue</option>
+              </select>
+              <div class="pt-2">
+                <label class="block text-xs font-medium text-slate-600">Deposit amount</label>
+                <input type="number" id="action-deposit" step="0.01" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none">
+              </div>
+            </div>
+          </form>
+          <div class="flex justify-end gap-2 pt-4">
+            <button type="button" onclick="closeActionModal()" class="text-slate-600 hover:text-slate-900 px-3 py-2 rounded text-sm">Cancel</button>
+            <button type="button" onclick="submitAction()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded text-sm font-medium">Apply</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+let bookings = [];
+async function loadBookings() {
+  const params = new URLSearchParams();
+  const s = document.getElementById("b-status-filter").value; if (s) params.set("status", s);
+  const q = document.getElementById("b-search").value; if (q) params.set("q", q);
+  bookings = await window.apiFetch("/api/admin/bookings?" + params.toString());
+  renderBookings();
+}
+function renderBookings() {
+  const tbody = document.getElementById("b-table");
+  tbody.innerHTML = bookings.map(b => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-4 py-3"><div class="font-medium text-slate-900">${escapeHtml(b.reference)}</div></td>
+      <td class="px-4 py-3"><div class="font-medium text-slate-900">${escapeHtml(b.customer_name)}</div><div class="text-xs text-slate-500">${escapeHtml(b.customer_email)}</div></td>
+      <td class="px-4 py-3">${escapeHtml(b.package_name)}</td>
+      <td class="px-4 py-3">${b.event_date} ${b.start_time}-${b.end_time}</td>
+      <td class="px-4 py-3 text-right font-medium text-slate-900">${window.formatMoney(b.total)}</td>
+      <td class="px-4 py-3 text-center"><span class="badge badge--${b.status}">${b.status}</span></td>
+      <td class="px-4 py-3 text-center"><span class="badge ${b.payment_status === "paid" ? "badge--confirmed" : b.payment_status === "deposit_paid" ? "badge--pending" : "badge--rejected"}">${b.payment_status.replace("_"," ")}</span></td>
+      <td class="px-4 py-3 text-right">
+        <button onclick="openAction(${b.id})" class="text-slate-600 hover:text-amber-600 text-sm">Manage</button>
+      </td>
+    </tr>
+  `).join("");
+}
+document.getElementById("b-status-filter").addEventListener("change", loadBookings);
+document.getElementById("b-search").addEventListener("input", loadBookings);
+
+let actionTarget = null;
+function openAction(id) {
+  actionTarget = id;
+  const b = bookings.find(x => x.id === id);
+  document.getElementById("action-id").value = id;
+  document.getElementById("action-title").textContent = "Booking " + b.reference;
+  document.getElementById("action-sub").textContent = b.package_name + " · " + b.event_date + " · " + b.customer_name;
+  document.getElementById("action-field").value = "status";
+  document.getElementById("action-status").value = b.status;
+  document.getElementById("action-payment").value = b.payment_status;
+  document.getElementById("action-deposit").value = b.deposit_amount;
+  document.getElementById("status-options").classList.remove("hidden");
+  document.getElementById("payment-options").classList.add("hidden");
+  document.getElementById("action-modal").classList.remove("hidden");
+}
+function closeActionModal() { document.getElementById("action-modal").classList.add("hidden"); }
+document.getElementById("action-field").addEventListener("change", (e) => {
+  document.getElementById("status-options").classList.toggle("hidden", e.target.value !== "status");
+  document.getElementById("payment-options").classList.toggle("hidden", e.target.value !== "payment");
+});
+async function submitAction() {
+  const id = document.getElementById("action-id").value;
+  const field = document.getElementById("action-field").value;
+  try {
+    if (field === "status") {
+      await window.apiFetch(`/api/admin/bookings/${id}/status`, {
+        method: "PATCH",
+        body: { status: document.getElementById("action-status").value, admin_notes: document.getElementById("action-note").value || null },
+      });
+    } else {
+      await window.apiFetch(`/api/admin/bookings/${id}/payment`, {
+        method: "PATCH",
+        body: {
+          payment_status: document.getElementById("action-payment").value,
+          deposit_amount: Number(document.getElementById("action-deposit").value || 0),
+          payment_notes: null,
+        },
+      });
+    }
+    closeActionModal();
+    loadBookings();
+  } catch (e) { alert("Failed: " + e.message); }
+}
+
+loadBookings();
+</script>
+{% endblock %}

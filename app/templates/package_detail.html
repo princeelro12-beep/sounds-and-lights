@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-10">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <a href="/packages" class="text-sm text-slate-500 hover:text-amber-600 mb-4 inline-block">← Back to packages</a>
+    <div class="grid lg:grid-cols-3 gap-8">
+      <div class="lg:col-span-2">
+        <h1 class="text-3xl font-bold mb-2">{{ package.name }}</h1>
+        <p class="text-slate-600 mb-6">{{ package.tagline }}</p>
+        <p class="text-slate-700 mb-6 leading-relaxed">{{ package.description }}</p>
+
+        <h3 class="text-xl font-bold mb-3">What's included</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+          {% for item in package.items %}
+          <div class="flex items-center gap-3 bg-slate-50 p-3 rounded border border-slate-100">
+            <span class="text-slate-400">×{{ item.quantity }}</span>
+            <span>{{ item.equipment.name }}</span>
+            {% if item.equipment.brand %}<span class="text-xs text-slate-400">({{ item.equipment.brand }})</span>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+
+        <h3 class="text-xl font-bold mb-3">Pricing</h3>
+        <div class="bg-slate-50 p-4 rounded border border-slate-100 mb-6">
+          <div class="flex justify-between text-sm mb-1"><span class="text-slate-600">Package price</span><span class="font-medium">{{ "{:.2f}".format(package.base_price) }}</span></div>
+          {% if package.pricing_model == "per_guest" %}
+          <div class="flex justify-between text-sm mb-1"><span class="text-slate-600">Per guest (above {{ package.min_guests }})</span><span class="font-medium">{{ "{:.2f}".format(package.per_guest_price) }}</span></div>
+          {% endif %}
+          <div class="flex justify-between text-sm mb-1"><span class="text-slate-600">Delivery from</span><span class="font-medium">{{ "{:.2f}".format(package.delivery_base_fee) }}</span></div>
+          <div class="flex justify-between text-sm font-bold mt-2 pt-2 border-t border-slate-200"><span>Estimated total</span><span id="pkg-price" class="text-amber-700">{{ "{:.2f}".format(package.base_price) }}</span></div>
+        </div>
+
+        <h3 class="text-xl font-bold mb-3">Add equipment</h3>
+        <div id="addon-list" class="space-y-3 mb-8"></div>
+        <p class="text-xs text-slate-500 mb-6">Add-ons are priced per unit and added to your quote.</p>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-5">
+          <h3 class="font-bold text-amber-800 mb-2">Ready to book?</h3>
+          <p class="text-amber-700 text-sm mb-4">Check availability and reserve your date in under two minutes.</p>
+          <a href="/book?package={{ package.slug }}" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-lg text-center block transition">Book this package</a>
+        </div>
+      </div>
+
+      <div class="lg:col-span-1">
+        <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm sticky top-24">
+          <h3 class="font-bold text-lg mb-4">Package summary</h3>
+          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Category</span><span class="font-medium text-slate-900">{{ package.category }}</span></div>
+          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Pricing</span><span class="font-medium text-slate-900">{{ package.pricing_model }}</span></div>
+          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Guests</span><span class="font-medium text-slate-900">{{ package.min_guests }}-{{ package.max_guests or "unlimited" }}</span></div>
+          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Setup</span><span class="font-medium text-slate-900">{{ package.setup_minutes }} min</span></div>
+          <div class="flex justify-between mb-2"><span class="text-slate-500 text-sm">Teardown</span><span class="font-medium text-slate-900">{{ package.teardown_minutes }} min</span></div>
+          <div class="mt-4 pt-4 border-t border-slate-100">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold {% if package.is_featured %}bg-amber-100 text-amber-800{% else %}bg-slate-100 text-slate-600{% endif %}">
+              {% if package.is_featured %}★ Featured{% else %}Standard{% endif %}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

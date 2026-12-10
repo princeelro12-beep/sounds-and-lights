@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-bold">Event schedule</h1>
+      <p class="text-slate-600">Weekly view of all confirmed events with load-in and teardown buffers.</p>
+    </div>
+    <div class="flex gap-2">
+      <input id="sched-date" type="date" class="border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none">
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-slate-600 uppercase text-xs sticky top-0 z-10">
+          <tr>
+            <th class="px-4 py-3 font-medium w-40">Time</th>
+            <th class="px-4 py-3 font-medium" colspan="7">Mon · Tue · Wed · Thu · Fri · Sat · Sun</th>
+          </tr>
+        </thead>
+        <tbody id="sched-body" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script>
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+let bookings = [];
+async function loadBookings() {
+  const d = document.getElementById("sched-date").value || new Date().toISOString().split("T")[0];
+  bookings = await window.apiFetch("/api/admin/bookings?from_date=" + d + "T00:00:00&to_date=" + d + "T23:59:59");
+  render();
+}
+function weekStart(dateStr) {
+  const d = new Date(dateStr + "T00:00:00");
+  const day = d.getDay(); // 0=Sun
+  const offset = (day === 0 ? -6 : 1 - day);
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().split("T")[0];
+}
+function render() {
+  const start = weekStart(document.getElementById("sched-date").value || new Date().toISOString().split("T")[0]);
+  const base = new Date(start + "T00:00:00");
+  const tbody = document.getElementById("sched-body");
+  let html = "";
+  for (let hour = 6; hour < 24; hour += 2) {
+    const t0 = new Date(base); t0.setHours(hour, 0, 0, 0);
+    const t1 = new Date(t0); t1.setHours(hour + 2, 0, 0, 0);
+    html += `<tr><td class="px-4 py-3 font-medium text-slate-600 border-r border-slate-100">${String(hour).padStart(2,'0')}:00</td>`;
+    for (let di = 0; di < 7; di++) {
+      const dayStart = new Date(base); dayStart.setDate(base.getDate() + di);
+      const dayEnd = new Date(dayStart); dayEnd.setDate(dayStart.getDate() + 1);
+      const cellBookings = bookings.filter(b => {
+        const bs = new Date(b.start_at); const be = new Date(b.end_at);
+        return bs < dayEnd && be > dayStart;
+      });
+      html += `<td class="px-2 py-3 border-r border-slate-100 last:border-0 relative h-20" data-day="${di}">${cellBookings.map(b => {
+        const overlapStart = Math.max(new Date(b.start_at), dayStart);
+        const overlapEnd = Math.min(new Date(b.end_at), dayEnd);
+        const pctStart = ((overlapStart - dayStart) / (dayEnd - dayStart)) * 100;
+        const pctEnd = ((overlapEnd - dayStart) / (dayEnd - dayStart)) * 100;
+        return `<div class="absolute left-[${pctStart}%] top-1 w-[${pctEnd - pctStart}%] rounded bg-amber-100 border border-amber-300 text-[10px] text-amber-800 px-1 py-0.5 truncate" title="${escapeHtml(b.reference)} - ${escapeHtml(b.package_name)}">${b.reference}</div>`;
+      }).join("")}</td>`;
+    }
+    html += `</tr>`;
+  }
+  tbody.innerHTML = html;
+}
+document.getElementById("sched-date").addEventListener("change", loadBookings);
+loadBookings();
+</script>
+{% endblock %}
